@@ -42,3 +42,9 @@ CREATE OR REPLACE FUNCTION forbid_change() RETURNS trigger LANGUAGE plpgsql AS $
 CREATE OR REPLACE TRIGGER protect_audit BEFORE UPDATE OR DELETE OR TRUNCATE ON audit FOR EACH STATEMENT EXECUTE FUNCTION forbid_change();
 CREATE OR REPLACE TRIGGER protect_events BEFORE UPDATE OR DELETE OR TRUNCATE ON events FOR EACH STATEMENT EXECUTE FUNCTION forbid_change();
 CREATE TABLE IF NOT EXISTS releases(version text PRIMARY KEY,issued text,security boolean NOT NULL DEFAULT false,min_os text,bytes bigint,sha text,signature text,notes text,scope text NOT NULL,approved boolean DEFAULT false);
+
+CREATE TABLE IF NOT EXISTS downloads(
+ digest text primary key,lic uuid references licenses,seq int not null,dev text not null,version text references releases,
+ expires timestamptz not null default now()+interval '10 minutes'
+);
+CREATE INDEX IF NOT EXISTS downloads_expiry ON downloads(expires);

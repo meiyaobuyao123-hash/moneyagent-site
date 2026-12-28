@@ -30,7 +30,7 @@ export function mock(v:ReturnType<typeof vault>,production:boolean){
   async refund(_order:string,_txn:string,_amount:number){return true}}
 }
 export const one=async(c:Tx,s:string,params:unknown[]=[])=>(await c.query(s,params)).rows[0]
-export type Config={pool:pg.Pool,master:Buffer,key:KeyObject,kid:string,channel:Channel,price:number,renewal:number,prod:boolean,minimum:string,origin:string,adminOrigin:string}
+export type Config={releaseDir?:string,pool:pg.Pool,master:Buffer,key:KeyObject,kid:string,channel:Channel,price:number,renewal:number,prod:boolean,minimum:string,origin:string,adminOrigin:string}
 export function store(cfg:Config){
  const v=vault(cfg.master),provider=cfg.channel
  if(cfg.prod&&provider.name==='mock')throw Error('正式环境禁止模拟支付')
@@ -95,7 +95,7 @@ export function store(cfg:Config){
    try{const r=await provider.lookup(id);if(r)await accept(r.p,r.signature)}
    catch{await cfg.pool.query("insert into attention(ref,why) values($1,'主动查询失败') on conflict do nothing",[id])}
   }
-  await cfg.pool.query("delete from nonce where at<now()-interval '1 day'; delete from security_failures where until_ts<now();delete from sessions where expires<now();delete from sends where at<now()-interval '1 hour';delete from pins where expires<now()")
+  await cfg.pool.query("delete from downloads where expires<=now();delete from nonce where at<now()-interval '1 day'; delete from security_failures where until_ts<now();delete from sessions where expires<now();delete from sends where at<now()-interval '1 hour';delete from pins where expires<now()")
  }
  async function refund(c:Tx,order:string){
   const o=await one(c,"select * from orders where id=$1 and state='issued' for update",[order])
@@ -124,9 +124,9 @@ export function store(cfg:Config){
  async function license(path:string,req:any,ip:string){
   const {body:b,time,nonce,sig}=req
   check(b&&typeof b.dev==='string'&&/^[a-f0-9]{32}$/.test(b.dev)&&typeof nonce==='string'&&/^[\w-]{20,80}$/.test(nonce)&&Number.isSafeInteger(time)&&Math.abs(time-Date.now())<300000,'请求过期或格式错误')
-  const first=path==='/api/activate',bucket=v.mac('attempt',ip+'/'+b.dev)
+  const first=path==='/api/activate',buckets=[v.mac('device-attempt',b.dev),v.mac('attempt',ip+'/'+b.dev)]
   const result=await transaction(async c=>{
-   if(first){
+   if(first)for(const bucket of buckets){
     await c.query('select pg_advisory_xact_lock(hashtext($1))',[bucket])
     const fail=await one(c,'select * from security_failures where bucket=$1 and until_ts>now()',[bucket])
     check(!fail||fail.attempts<5,'输错次数过多，请在 15 分钟后再试。',429)
@@ -139,7 +139,7 @@ export function store(cfg:Config){
    let valid=false
    try{valid=verify(null,requestBytes(path,time,nonce,b),publicKey(pub),Buffer.from(sig,'base64url'))}catch{}
    if(!valid||!l||(first&&l.status!=='active')){
-    if(first)await c.query("insert into security_failures values($1,1,now()+interval '15 minutes') on conflict(bucket) do update set attempts=case when security_failures.until_ts<=now() then 1 else security_failures.attempts+1 end,until_ts=excluded.until_ts",[bucket])
+    if(first)for(const bucket of buckets)await c.query("insert into security_failures values($1,1,now()+interval '15 minutes') on conflict(bucket) do update set attempts=case when security_failures.until_ts<=now() then 1 else security_failures.attempts+1 end,until_ts=excluded.until_ts",[bucket])
     return null
    }
    const unique=await one(c,'insert into nonce(lic,value) values($1,$2) on conflict do nothing returning value',[l.id,nonce])
@@ -153,7 +153,7 @@ export function store(cfg:Config){
      await c.query("insert into changes(lic,action) values($1,'rotate')",[l.id])
     }
     await c.query('insert into devices(lic,dev,pub,model,version,os) values($1,$2,$3,$4,$5,$6) on conflict(lic,dev) do update set unbound=null,pub=excluded.pub,model=excluded.model,version=excluded.version,os=excluded.os,seen=now()',[l.id,b.dev,pub,b.model,b.version,b.os])
-    await c.query('delete from security_failures where bucket=$1',[bucket])
+    await c.query('delete from security_failures where bucket=any($1::text[])',[buckets])
     if(!d||d.unbound||d.pub!==pub)await mail(c,v.open('email',l.email),'已激活',{model:b.model,time:new Date().toISOString()})
    }else{
     check(Object.keys(b).every(k=>['lic','dev'].includes(k)))

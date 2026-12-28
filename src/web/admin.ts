@@ -55,6 +55,19 @@ async function login(){
  form.onsubmit=async ev=>{ev.preventDefault();try{await api(token?'setup':'login',{token,...Object.fromEntries(new FormData(form))});location.replace('/admin/overview')}catch(e){notice(e)}}
  el('#extras').append(form)
 }
+function badge(node:HTMLElement,tone:string){
+ const colors:Record<string,string[]>={'未激活':['#EAF0FF','#1746C7'],'长期离线':['#FFF4DF','#7A4E00'],'已停用':['#FCEDEC','#A8231E'],withdrawn:['#FCEDEC','#A8231E'],draft:['#EAF0FF','#1746C7']}
+ const [bg,fg]=colors[tone]||['#E5F5ED','#07663F']
+ node.style.background=bg;node.style.color=fg
+}
+function lastSeen(date:string,status:string){
+ if(status==='refunded')return '已退款'
+ if(!date)return '—'
+ const t=Date.parse(date),offset=8*3600000
+ const days=Math.floor((Date.now()+offset)/86400000)-Math.floor((t+offset)/86400000)
+ const clock=new Date(t+offset).toISOString().slice(11,16)
+ return days>=2?days+' 天前':(days===1?'昨天 ':'今天 ')+clock
+}
 function render(d:any){
  const items:any[]=d.items
  if(page==='overview'){
@@ -88,16 +101,16 @@ function render(d:any){
   const tpl=el('tbody tr'),body=el('tbody'),query=el<HTMLInputElement>('main input')
   let start=0,filter='全部'
   const renderList=()=>{
-   const found=items.map(item=>({...item,label:item.status!=='active'?'已停用':!item.model?'未激活':Date.now()-Date.parse(item.seen)>20*86400000?'长期离线':'正常'})).filter(item=>(filter==='全部'||item.label===filter)&&[item.suffix,item.mail,item.model].join(' ').toLowerCase().includes(query.value.toLowerCase()))
+   const found=items.map(item=>({...item,label:item.status!=='active'?'已停用':!item.model?'未激活':Date.now()-Date.parse(item.seen)>20*86400000?'长期离线':'正常'})).filter(item=>(filter==='全部'||item.label===filter)&&[item.suffix,item.mail,item.model,item.orderId].join(' ').toLowerCase().includes(query.value.toLowerCase()))
    body.replaceChildren()
    for(const l of found.slice(start,start+6)){
     const tr=tpl.cloneNode(true) as HTMLElement
     const td=all('td',tr)
     text('b','…'+l.suffix,tr);td[1].textContent=l.mail;text('.pill',l.label,tr)
-    el('.pill',tr).classList.toggle('off',l.label==='已停用')
-    td[3].textContent=l.model||'—';td[4].textContent=l.seen?.slice(0,10)||'—'
+    badge(el('.pill',tr),l.label)
+    td[3].textContent=l.model||'—';td[4].textContent=lastSeen(l.seen,l.status)
     const rk=el('.rk',tr),r=remaining(l.until,Date.now(),rk.children.length)
-    if(r){marks(rk,r.marks);text('.mr .sub','还剩 '+r.days+' 天',tr)}else td[5].textContent='永久'
+    if(r){marks(rk,r.marks);text('.mr .sub','还剩 '+r.days+' 天',tr)}else td[5].textContent=l.status==='refunded'?'—':'永久'
     el<HTMLAnchorElement>('a',td[6]).href='/admin/detail?id='+encodeURIComponent(l.id)
     body.append(tr)
    }
@@ -138,19 +151,29 @@ function render(d:any){
   const scopes=['self','10','50','all']
   const choices=all('.stp button')
   let which=1
-  const latest=d.releases[0]
+  const latest=d.releases.find((x:any)=>x.scope==='draft')||d.releases[0]
+  el<HTMLTextAreaElement>('#note').value=latest?.notes||''
+  el<HTMLInputElement>('#sec').checked=!!latest?.security
   text('.g2 h2',latest?.version||'尚无版本')
   text('.g2 .pill',latest?.approved?'签名和公证已通过':'等待核验')
   choices.forEach((b,i)=>b.onclick=()=>{which=i;choices.forEach((x,j)=>{x.classList.toggle('on',i===j);x.setAttribute('aria-pressed',String(i===j))})
    const rk=el('.rk');marks(rk,ticks(rk.children.length,[0,10,20,40][i],'scope'))})
-  choices[1].click()
+  const active=scopes.indexOf(latest?.scope)
+  choices[active>=0?active:1].click()
   all('.pn button.bt').forEach((b,i)=>b.onclick=()=>operation(i?'draft':'publish',undefined,{version:latest?.version||'',scope:scopes[which],notes:el<HTMLTextAreaElement>('#note').value,security:el<HTMLInputElement>('#sec').checked}))
   const body=el('tbody'),tpl=el('tbody tr');body.replaceChildren()
-  for(const r of d.releases){
+  for(const r of d.releases.filter((x:any)=>x.scope!=='draft')){
    const tr=tpl.cloneNode(true) as HTMLElement,td=all('td',tr)
    text('b',r.version,tr);text('.pill',({draft:'草稿',self:'仅自己',all:'全部用户',withdrawn:'已撤回'} as any)[r.scope]||r.scope+'%',tr)
+   badge(el('.pill',tr),r.scope)
    td[2].textContent=r.installs??'—';td[3].textContent=r.issued??'—';td[4].textContent=r.feedback??'—'
-   td[5].replaceChildren(button('撤回',()=>operation('withdraw',undefined,{version:r.version})))
+   const view=button('查看',()=>{
+    const dlg=document.createElement('dialog'),h=document.createElement('h2'),p=document.createElement('p')
+    h.textContent=r.version;p.textContent=r.notes||'暂无更新说明';dlg.append(h,p)
+    if(r.scope!=='withdrawn')dlg.append(button('撤回版本',()=>{dlg.close();operation('withdraw',undefined,{version:r.version})}))
+    dlg.append(button('关闭',()=>dlg.close()));dlg.onclose=()=>dlg.remove();document.body.append(dlg);dlg.showModal()
+   })
+   view.className='release-view';td[5].replaceChildren(view)
    body.append(tr)
   }
  }

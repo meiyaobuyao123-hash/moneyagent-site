@@ -4,3 +4,5 @@ dialog::backdrop{background:rgb(11 18 32 / .32)}dialog label,.loginform label{di
 dialog [role=alert],.pill.off{color:#c22f2a}#extras{padding-top:24px;overflow-wrap:anywhere}
 #extras>.ac2,.mn .ev .ac2{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:18px 0;border-top:1px solid #e2e4e9}
 @media(max-width:600px){.mn .dg .ev{padding:0}.loginform code{overflow-wrap:anywhere}}
+
+.release-view{color:#1A56F0;background:none;border:0;padding:0;font:inherit;cursor:pointer}

@@ -12,7 +12,7 @@
       "height": 980,
       "over": 0
     },
-    "pct": 0.3114
+    "pct": 0.3086
   },
   {
     "key": "overview",
@@ -27,7 +27,7 @@
       "height": 1378,
       "over": 0
     },
-    "pct": 0.6507
+    "pct": 0.6462
   },
   {
     "key": "overview",
@@ -70,7 +70,7 @@
       "height": 980,
       "over": 0
     },
-    "pct": 1.1719
+    "pct": 0.0945
   },
   {
     "key": "list",
@@ -85,7 +85,7 @@
       "height": 980,
       "over": 0
     },
-    "pct": 1.5892
+    "pct": 0.3425
   },
   {
     "key": "list",
@@ -128,7 +128,7 @@
       "height": 980,
       "over": 0
     },
-    "pct": 0.2022
+    "pct": 0.2045
   },
   {
     "key": "detail",
@@ -143,7 +143,7 @@
       "height": 1672,
       "over": 0
     },
-    "pct": 0.4372
+    "pct": 0.4401
   },
   {
     "key": "detail",
@@ -186,7 +186,7 @@
       "height": 980,
       "over": 0
     },
-    "pct": 0.9233
+    "pct": 0.0162
   },
   {
     "key": "release",
@@ -198,10 +198,10 @@
     },
     "actual": {
       "width": 390,
-      "height": 1243,
+      "height": 1195,
       "over": 0
     },
-    "pct": 1.0221
+    "pct": 0.0468
   },
   {
     "key": "release",
@@ -213,7 +213,7 @@
     },
     "actual": {
       "width": 768,
-      "height": 1219,
+      "height": 1171,
       "over": 0
     }
   },

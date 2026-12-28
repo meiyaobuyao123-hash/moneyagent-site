@@ -72,8 +72,8 @@ export function users(app:FastifyInstance,s:Store){
   check(ok,'验证码无效或已过期，请重新发送。',403);return ok
  })
  async function rows(c:Tx,owner?:string){
-  const result=await c.query("select l.id,l.status,l.suffix,l.until_day,l.email,l.created,l.features,d.model,d.seen,d.version,(select count(*) from changes where lic=l.id and action='self' and at>now()-interval '365 days') as used,(select amount from orders where lic=l.id and renew is null limit 1) amount from licenses l left join devices d on d.lic=l.id and d.unbound is null where ($1::text is null or email_hash=$1) order by l.created desc",[owner||null])
-  return result.rows.map(x=>({id:x.id,mail:mask(v.open('email',x.email)),suffix:x.suffix,status:x.status,until:x.until_day,model:x.model,seen:x.seen?.toISOString(),version:x.version,features:x.features,left:Math.max(0,3-Number(x.used)),start:cnDay(+x.created),order:x.amount==null?'—':cnDay(+x.created)+'，¥'+(x.amount/100).toFixed(2)}))
+  const result=await c.query("select l.id,l.status,l.suffix,l.until_day,l.email,l.created,l.features,d.model,d.seen,d.version,(select count(*) from changes where lic=l.id and action='self' and at>now()-interval '365 days') as used,(select id from orders where lic=l.id and renew is null limit 1) as order_id,(select amount from orders where lic=l.id and renew is null limit 1) amount from licenses l left join devices d on d.lic=l.id and d.unbound is null where ($1::text is null or email_hash=$1) order by l.created desc",[owner||null])
+  return result.rows.map(x=>({id:x.id,mail:mask(v.open('email',x.email)),suffix:x.suffix,status:x.status,until:x.until_day,model:x.model,seen:x.seen?.toISOString(),version:x.version,features:x.features,left:Math.max(0,3-Number(x.used)),start:cnDay(+x.created),orderId:x.order_id,order:x.amount==null?'—':cnDay(+x.created)+'，¥'+(x.amount/100).toFixed(2)}))
  }
  app.get('/api/licenses',r=>s.transaction(async c=>{
   const items=await rows(c,await session(c,r))
@@ -131,7 +131,7 @@ export function users(app:FastifyInstance,s:Store){
    attention:await get("select why,at from attention union all select '旧电脑解绑后超过 24 小时没有核对',unbound from devices where seen<=unbound and unbound<now()-interval '24 hours' order by at desc limit 40"),
    orders:await get('select id,state,amount,created,lic from orders order by created desc limit 200'),
    audit:await get('select action,ref,reason,at from audit order by id desc limit 200'),
-   releases:await get('select version,scope,issued,security,approved from releases order by issued desc')}
+   releases:await get("select version,scope,issued,security,approved,notes,(select count(*) from devices d where d.version=r.version and d.unbound is null)||' 台' installs from releases r order by issued desc,string_to_array(version,'.')::int[] desc")}
  }))
  app.post('/admin/api/action',tight,async r=>s.transaction(async c=>{
   await session(c,r,true)

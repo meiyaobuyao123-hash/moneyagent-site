@@ -57,6 +57,7 @@ test('后台首次设置、动态码和会话独立、审计禁止修改',async 
  await a.rejects(setupToken(s))
  a.equal((await admin('dashboard')).code,200)
  const b={action:'issue',email:to,reason:'测试补发'}
+ a.equal((await admin('action',{...b,reason:'<b>伪造</b>'})).code,400)
  a.equal((await admin('action',b)).code,403)
  await pool.query('update admins set last_step=null')
  a.equal((await admin('action',{...b,pin:totp(seed,Math.floor(Date.now()/30000))})).code,200)
@@ -70,4 +71,5 @@ test('激活失败五次限流，设备信息限制，非法签名不生成通�
  const c=client()
  for(let i=0;i<5;i++)await a.rejects(c.act('bad'),/验证失败/)
  await a.rejects(c.act('bad'),/15 分钟/);a.equal(await count('devices'),0)
+ await a.rejects(s.license('/api/activate',c.request('/api/activate','bad'),'different-source'),/15 分钟/)
 })

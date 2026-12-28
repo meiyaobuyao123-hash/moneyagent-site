@@ -4,6 +4,7 @@ import pg from 'pg'
 import {resolve} from 'node:path'
 import {vault} from './core.ts'
 import {mock,store} from './store.ts'
+import {diagnostic} from './diagnostic.ts'
 import {siteApp} from './site.ts'
 const env=process.env,prod=env.NODE_ENV==='production'
 if(prod)throw Error('正式站尚缺商户、签名发行和文案审核，启动已拒绝。')
@@ -25,7 +26,7 @@ const cfg={pool,master,key,kid:'staging',channel:mock(vault(master),false),price
 const s=store(cfg)
 await s.migrate()
 const app=siteApp(s)
-const timer=setInterval(()=>s.poll().catch(()=>console.warn('订单轮询未完成')),60000)
+const timer=setInterval(()=>s.poll().catch(e=>console.warn(diagnostic('poll',e))),60000)
 await app.listen({host:'0.0.0.0',port:port||8080})
 async function finish(){clearInterval(timer);await app.close();await pool.end()}
 process.on('SIGINT',finish);process.on('SIGTERM',finish)

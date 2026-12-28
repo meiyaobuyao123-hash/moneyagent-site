@@ -1,0 +1,62 @@
+[
+  {
+    "category": "验签",
+    "test": "core",
+    "name": "Ed25519",
+    "caught": true
+  },
+  {
+    "category": "请求随机数",
+    "test": "core",
+    "name": "Ed25519",
+    "caught": true
+  },
+  {
+    "category": "序号",
+    "test": "core",
+    "name": "Ed25519",
+    "caught": true
+  },
+  {
+    "category": "设备绑定",
+    "test": "core",
+    "name": "Ed25519",
+    "caught": true
+  },
+  {
+    "category": "金额",
+    "test": "guard",
+    "name": "付款 1",
+    "caught": true
+  },
+  {
+    "category": "幂等",
+    "test": "store",
+    "name": "200 次通知",
+    "caught": true
+  },
+  {
+    "category": "解绑次数",
+    "test": "guard",
+    "name": "事务中间",
+    "caught": true
+  },
+  {
+    "category": "时间判断",
+    "test": "core",
+    "name": "状态穷举",
+    "caught": true
+  },
+  {
+    "category": "日志脱敏",
+    "test": "guard",
+    "name": "日志只保留",
+    "caught": true
+  },
+  {
+    "category": "错误响应",
+    "test": "guard",
+    "name": "跨站请求",
+    "caught": true
+  }
+]

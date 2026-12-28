@@ -1,3 +1,4 @@
+import {releases} from './releases.ts'
 import {users} from './users.ts'
 import Fastify from 'fastify'
 import cookie from '@fastify/cookie'
@@ -15,6 +16,8 @@ export function api(s:Store){
   const code=err instanceof Fault?err.statusCode:([400,404,413,415,429].includes(err.statusCode)?err.statusCode:500)
   rep.status(code).send({error:err instanceof Fault?err.message:code===429?'请求过多，请稍后再试。':'暂时不能处理请求，请稍后重试。'})
  })
+ app.after(err=>{
+ if(err)throw err
  app.addHook('preHandler',async(req,rep)=>{
   const path=req.url.split('?')[0]
   const admin=path.startsWith('/admin/')||path==='/admin'
@@ -23,7 +26,7 @@ export function api(s:Store){
   rep.headers({'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'",'Strict-Transport-Security':'max-age=31536000','referrer-policy':'no-referrer','X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff','Permissions-Policy':'camera=(),microphone=(),geolocation=()'})
   if(admin)rep.header('X-Robots-Tag','noindex, nofollow')
   if(path.includes('/api/'))rep.header('Cache-Control','private, no-store')
-  if(!['GET','HEAD'].includes(req.method)&&!['/api/pay/notify','/api/activate','/api/check','/api/unbind'].includes(path)){
+  if(!['GET','HEAD'].includes(req.method)&&!['/api/pay/notify','/api/activate','/api/check','/api/unbind','/api/updates'].includes(path)){
    const session=req.cookies['__Host-session']||''
    check(req.headers.origin===origin&&req.cookies['__Host-xs']&&eq(v.mac('csrf',req.cookies['__Host-xs']+session),String(req.headers['x-csrf'])),'请刷新页面后重试',403)
   }
@@ -46,6 +49,20 @@ export function api(s:Store){
   await s.accept(p,signature)
   return {ok:true}
  })
+ app.post('/api/receipt/resend',req=>s.transaction(async c=>{
+  const item=await s.receipt(c,req.cookies['__Host-receipt']||'')
+  check(item.state==='issued'&&item.code,'请先核对订单。',403)
+  const row=await one(c,"select o.email,o.email_hash from orders o join licenses l on l.id=o.lic where o.id=$1 and l.status='active' and o.email_hash=l.email_hash for update",[item.id])
+  check(row,'请先核对授权。',403)
+  const bucket=v.mac('resend',row.email_hash)
+  await c.query('select pg_advisory_xact_lock(hashtext($1))',[bucket])
+  const n=await one(c,"select count(*) n,max(at)>now()-interval '60 seconds' recent from sends where owner=$1 and at>now()-interval '1 hour'",[bucket])
+  check(!n.recent&&+n.n<5,'请稍后再试。',429)
+  await c.query('insert into sends(owner) values($1)',[bucket])
+  const current=await s.receipt(c,req.cookies['__Host-receipt']!)
+  await s.mail(c,v.open('email',row.email),'授权码',{order:item.id,code:current.code!,until:current.until})
+  return {ok:true}
+ }))
  if(!cfg.prod&&cfg.channel.name==='mock'){
   app.post('/api/simulate',async req=>{
    const o=await order(req.cookies['__Host-receipt'])
@@ -56,5 +73,7 @@ export function api(s:Store){
  }
  for(const path of ['/api/activate','/api/check','/api/unbind'])app.post(path,req=>s.license(path,req.body,req.ip))
  users(app,s)
+ releases(app,s,cfg.releaseDir||"releases")
+ })
  return app
 }

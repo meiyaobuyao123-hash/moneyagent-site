@@ -71,6 +71,7 @@ if(page==='success'){
   field('code',x.code);field('mail',x.mail);field('until',x.until||'永久')
   all('[data-cfg=order]').forEach(n=>n.textContent=x.id)
   el<HTMLAnchorElement>('[data-direct]').href='/activate#'+encodeURIComponent(x.code)
+  action('resend-receipt',async()=>{await api('receipt/resend',{});notice('已安排重新发送，请查看购买时填写的邮箱。')})
   action('copy',()=>copy(x.code));el('main').hidden=false
  }).catch(()=>{location.replace('/login')})
 }

@@ -180,9 +180,9 @@
     "pages.test.ts、comparison/site/checks.json"
   ],
   "十二-2": [
-    "未做",
-    "src/api.ts、src/users.ts、src/store.ts",
-    "users.test.ts、store.test.ts"
+    "通过",
+    "src/api.ts",
+    "store、guard、users 的会话和跨站测试"
   ],
   "十二-6": [
     "未做",
@@ -200,14 +200,14 @@
     "users.test.ts、store.test.ts"
   ],
   "十二-1": [
-    "通过",
-    "src/users.ts 的 pin、login",
-    "users.test.ts 及 keyboard.mjs（同一路径，不按是否购买分支）"
+    "未做",
+    "src/users.ts",
+    "同一响应、150 ms 下限，未比较耗时分布"
   ],
   "十二-5": [
     "通过",
-    "src/api.ts、src/store.ts",
-    "users.test.ts 五次失败，Fastify 全局限流"
+    "src/store.ts、src/api.ts",
+    "users 换来源、guard 第 181 次请求"
   ],
   "十五-W5": [
     "通过",
@@ -218,5 +218,90 @@
     "通过",
     "pages/licenses.html、src/web/admin.ts",
     "keyboard.mjs 解绑确认"
+  ],
+  "四-5": [
+    "通过",
+    "src/web/app.ts",
+    "verify-ui 两张授权卡与永久授权"
+  ],
+  "四-9": [
+    "通过",
+    "performance.json、scripts/keyboard.mjs",
+    "4G、三项得分和键盘测试"
+  ],
+  "十一-10": [
+    "通过",
+    "src/web/app.ts",
+    "verify-ui 模拟误拼不拦按钮"
+  ],
+  "十五-W6": [
+    "未做",
+    "W6.md",
+    "仅 W 阶段可运行部分，跨客户端项目列在安全用例.md"
+  ],
+  "十六-A": [
+    "失败",
+    "视觉复核.md",
+    "21 组实测，仍有两个局部未达标，客户端待 C"
+  ],
+  "十六-C": [
+    "通过",
+    "tests/core.test.ts、tests/store.test.ts",
+    "离线边界、北京时间、夏令时、闰年、续费和退款"
+  ],
+  "十六-E": [
+    "未做",
+    "tests/crash.test.ts",
+    "进程异常退出 6 处，未测客户端升级"
+  ],
+  "十六-G": [
+    "未做",
+    "安全用例.md",
+    "逐项见表，客户端检查未做"
+  ],
+  "十六-补3": [
+    "未做",
+    "安全用例.md",
+    "逐项见表，客户端检查未做"
+  ],
+  "十六-补4": [
+    "未做",
+    "安全用例.md",
+    "逐项见表，客户端检查未做"
+  ],
+  "十六-补1": [
+    "通过",
+    "安全用例.md 1 至 10",
+    "store、guard、crash 合成隔离环境"
+  ],
+  "十六-补2": [
+    "未做",
+    "安全用例.md 11 至 18",
+    "邮箱时延分布未测"
+  ],
+  "十六-补5": [
+    "通过",
+    "tests/guard.test.ts",
+    "第 31 天普通通行证状态函数禁止新增风险"
+  ],
+  "十六-I": [
+    "未做",
+    "mutations.json",
+    "指定 9 项和另 1 项。缺客户端 3 项"
+  ],
+  "十六-K": [
+    "未做",
+    "W6.md",
+    "模拟盘 24 小时长测期间不做压测"
+  ],
+  "十六-L": [
+    "未做",
+    "文案核对.md",
+    "正式发布受阻，文案有未核实的功能"
+  ],
+  "十七-3": [
+    "通过",
+    "问题清单_官网与授权.md",
+    "记录冲突和取舍"
   ]
 }

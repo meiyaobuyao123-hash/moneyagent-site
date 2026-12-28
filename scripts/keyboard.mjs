@@ -44,6 +44,8 @@ try{
  await page.waitForURL('**/success')
  await page.waitForSelector('[data-field=code]')
  const code=await page.locator('[data-field=code]').first().textContent()
+ await page.locator('[data-act=resend-receipt]').press('Enter')
+ await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('已安排重新发送'))
  await client().act(code)
  console.log('keyboard purchase, activation ok')
  await page.goto('https://localhost/login')

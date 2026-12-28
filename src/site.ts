@@ -14,6 +14,8 @@ export function siteApp(s:Store,dir='dist'){
    }
   }
  }
+ app.after(err=>{
+ if(err)throw err
  app.get('/*',async (req,rep)=>{
   let path=req.url.split('?')[0]
   if(path==='/')path='/index'
@@ -23,6 +25,7 @@ export function siteApp(s:Store,dir='dist'){
   if(!asset)return rep.code(404).type('text/html; charset=utf-8').send(assets.get('/404.html'))
   rep.header('Cache-Control','no-store')
   return rep.type((path.endsWith('.html')?'text/html':path.endsWith('.css')?'text/css':'text/javascript')+'; charset=utf-8').send(asset)
+ })
  })
  return app
 }

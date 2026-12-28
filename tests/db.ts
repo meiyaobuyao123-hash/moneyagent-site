@@ -26,7 +26,11 @@ export async function setup(){
    const nonce=id(),time=Date.now(),sig=sign(null,requestBytes(path,time,nonce,body),kp.privateKey).toString('base64url')
    return {body,nonce,time,sig}
   }
-  return {dev,request,act:(code:string)=>s.license('/api/activate',request('/api/activate',code),'test')}
+  const proof=(path:string,range='')=>{
+   const nonce=id(),time=Date.now()
+   return {'x-device-time':String(time),'x-device-nonce':nonce,'x-device-signature':sign(null,requestBytes(path,time,nonce,{range}),kp.privateKey).toString('base64url')}
+  }
+  return {dev,request,proof,updates:(lease:object)=>{const nonce=id(),time=Date.now();return {lease,time,nonce,sig:sign(null,requestBytes('/api/updates',time,nonce,lease),kp.privateKey).toString('base64url')}},act:(code:string)=>s.license('/api/activate',request('/api/activate',code),'test')}
  }
- return {s,pool,channel,done,count,checkout,client,to,pair}
+ return {schema,s,pool,channel,done,count,checkout,client,to,pair}
 }
