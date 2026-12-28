@@ -7,7 +7,7 @@ import {id} from './core.ts'
 import {check,eq,Fault,one,uuid,type Store} from './store.ts'
 export const life=86400
 export function api(s:Store){
- const app=Fastify({bodyLimit:32768,logger:false,trustProxy:false})
+ const app=Fastify({bodyLimit:32768,logger:false,trustProxy:s.cfg.behindCaddy?(_addr:string,hop:number)=>hop===0:false})
  const {cfg,v}=s
  app.register(cookie)
  app.register(limit,{max:180,timeWindow:60000})
@@ -18,8 +18,16 @@ export function api(s:Store){
  })
  app.after(err=>{
  if(err)throw err
+ app.get('/healthz',async(req,rep)=>{
+  await cfg.pool.query('select 1')
+  return {ok:true}
+ })
  app.addHook('preHandler',async(req,rep)=>{
   const path=req.url.split('?')[0]
+  if(path==='/healthz'){
+   if(req.socket.remoteAddress!=='127.0.0.1'||req.host!=='127.0.0.1:8080')return rep.code(404).send()
+   return
+  }
   const admin=path.startsWith('/admin/')||path==='/admin'
   const origin=admin?cfg.adminOrigin:cfg.origin
   check(req.host===new URL(origin).host,'站点不匹配',403)

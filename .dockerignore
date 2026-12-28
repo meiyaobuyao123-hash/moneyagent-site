@@ -1,0 +1,11 @@
+*
+!package.json
+!package-lock.json
+!src/
+!src/**
+!site.config.ts
+!pages/
+!pages/**
+!scripts/
+scripts/*
+!scripts/build.ts

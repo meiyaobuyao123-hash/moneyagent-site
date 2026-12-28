@@ -30,7 +30,7 @@ export function mock(v:ReturnType<typeof vault>,production:boolean){
   async refund(_order:string,_txn:string,_amount:number){return true}}
 }
 export const one=async(c:Tx,s:string,params:unknown[]=[])=>(await c.query(s,params)).rows[0]
-export type Config={releaseDir?:string,pool:pg.Pool,master:Buffer,key:KeyObject,kid:string,channel:Channel,price:number,renewal:number,prod:boolean,minimum:string,origin:string,adminOrigin:string}
+export type Config={behindCaddy?:boolean,releaseDir?:string,pool:pg.Pool,master:Buffer,key:KeyObject,kid:string,channel:Channel,price:number,renewal:number,prod:boolean,minimum:string,origin:string,adminOrigin:string}
 export function store(cfg:Config){
  const v=vault(cfg.master),provider=cfg.channel
  if(cfg.prod&&provider.name==='mock')throw Error('正式环境禁止模拟支付')
