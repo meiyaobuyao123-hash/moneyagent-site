@@ -5,3 +5,5 @@ W1 独立建仓、校验 V1.2、登记原件和矛盾。依次做 W2、W4、W3�
 - W2 [授权核心](reports/W2.md)
 
 - W4 [订单与授权接口](reports/W4.md)
+
+- W3 [官网静态页面](reports/W3.md)

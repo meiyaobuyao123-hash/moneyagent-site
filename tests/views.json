@@ -1,0 +1,57 @@
+[
+  {
+    "key": "overview",
+    "f": "后台_01_概览.html",
+    "width": 1440
+  },
+  {
+    "key": "list",
+    "f": "后台_02_授权列表.html",
+    "width": 1440
+  },
+  {
+    "key": "detail",
+    "f": "后台_03_授权详情.html",
+    "width": 1440
+  },
+  {
+    "key": "release",
+    "f": "后台_04_发布版本.html",
+    "width": 1440
+  },
+  {
+    "key": "index",
+    "f": "官网_01_首页.html",
+    "width": 1440
+  },
+  {
+    "key": "purchase",
+    "f": "官网_02_购买.html",
+    "width": 1440
+  },
+  {
+    "key": "success",
+    "f": "官网_03_付款成功.html",
+    "width": 1440
+  },
+  {
+    "key": "mail",
+    "f": "官网_04_授权码邮件.html",
+    "width": 640
+  },
+  {
+    "key": "login",
+    "f": "官网_05_登录.html",
+    "width": 1440
+  },
+  {
+    "key": "licenses",
+    "f": "官网_06_我的授权.html",
+    "width": 1440
+  },
+  {
+    "key": "download",
+    "f": "官网_07_下载.html",
+    "width": 1440
+  }
+]

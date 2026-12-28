@@ -163,5 +163,20 @@
     "通过",
     "src/store.ts、migrations/001.sql、src/api.ts",
     "store.test.ts 并发、过期到账、模拟付款及 core.test.ts"
+  ],
+  "四-8": [
+    "通过",
+    "scripts/build.ts 与 pages/*.css",
+    "pages.test.ts、compare.ts 网络拦截"
+  ],
+  "四-10": [
+    "通过",
+    "site.config.ts",
+    "pages.test.ts 正式占位拒绝"
+  ],
+  "十五-W3": [
+    "通过",
+    "pages/、src/web、scripts/build.ts",
+    "pages.test.ts、comparison/site/checks.json"
   ]
 }

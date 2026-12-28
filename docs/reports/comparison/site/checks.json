@@ -1,0 +1,393 @@
+[
+  {
+    "key": "index",
+    "w": 1440,
+    "reference": {
+      "width": 1440,
+      "height": 7920,
+      "over": 0
+    },
+    "actual": {
+      "width": 1440,
+      "height": 7920,
+      "over": 0
+    },
+    "pct": 0
+  },
+  {
+    "key": "index",
+    "w": 390,
+    "reference": {
+      "width": 390,
+      "height": 7867,
+      "over": 0
+    },
+    "actual": {
+      "width": 390,
+      "height": 7867,
+      "over": 0
+    },
+    "pct": 0
+  },
+  {
+    "key": "index",
+    "w": 768,
+    "reference": {
+      "width": 768,
+      "height": 8849,
+      "over": 0
+    },
+    "actual": {
+      "width": 768,
+      "height": 8849,
+      "over": 0
+    }
+  },
+  {
+    "key": "index",
+    "w": 1920,
+    "reference": {
+      "width": 1920,
+      "height": 7932,
+      "over": 0
+    },
+    "actual": {
+      "width": 1920,
+      "height": 7932,
+      "over": 0
+    }
+  },
+  {
+    "key": "purchase",
+    "w": 1440,
+    "reference": {
+      "width": 1440,
+      "height": 1240,
+      "over": 0
+    },
+    "actual": {
+      "width": 1440,
+      "height": 1240,
+      "over": 0
+    },
+    "pct": 0.0363
+  },
+  {
+    "key": "purchase",
+    "w": 390,
+    "reference": {
+      "width": 390,
+      "height": 1679,
+      "over": 0
+    },
+    "actual": {
+      "width": 390,
+      "height": 1679,
+      "over": 0
+    },
+    "pct": 0.099
+  },
+  {
+    "key": "purchase",
+    "w": 768,
+    "reference": {
+      "width": 768,
+      "height": 1700,
+      "over": 0
+    },
+    "actual": {
+      "width": 768,
+      "height": 1700,
+      "over": 0
+    }
+  },
+  {
+    "key": "purchase",
+    "w": 1920,
+    "reference": {
+      "width": 1920,
+      "height": 1240,
+      "over": 0
+    },
+    "actual": {
+      "width": 1920,
+      "height": 1240,
+      "over": 0
+    }
+  },
+  {
+    "key": "success",
+    "w": 1440,
+    "reference": {
+      "width": 1440,
+      "height": 1362,
+      "over": 0
+    },
+    "actual": {
+      "width": 1440,
+      "height": 1362,
+      "over": 0
+    },
+    "pct": 0.3281
+  },
+  {
+    "key": "success",
+    "w": 390,
+    "reference": {
+      "width": 390,
+      "height": 2206,
+      "over": 0
+    },
+    "actual": {
+      "width": 390,
+      "height": 2206,
+      "over": 0
+    },
+    "pct": 0.3225
+  },
+  {
+    "key": "success",
+    "w": 768,
+    "reference": {
+      "width": 768,
+      "height": 2743,
+      "over": 0
+    },
+    "actual": {
+      "width": 768,
+      "height": 2743,
+      "over": 0
+    }
+  },
+  {
+    "key": "success",
+    "w": 1920,
+    "reference": {
+      "width": 1920,
+      "height": 1362,
+      "over": 0
+    },
+    "actual": {
+      "width": 1920,
+      "height": 1362,
+      "over": 0
+    }
+  },
+  {
+    "key": "login",
+    "w": 1440,
+    "reference": {
+      "width": 1440,
+      "height": 980,
+      "over": 0
+    },
+    "actual": {
+      "width": 1440,
+      "height": 980,
+      "over": 0
+    },
+    "pct": 0.0431
+  },
+  {
+    "key": "login",
+    "w": 390,
+    "reference": {
+      "width": 390,
+      "height": 1136,
+      "over": 0
+    },
+    "actual": {
+      "width": 390,
+      "height": 1136,
+      "over": 0
+    },
+    "pct": 0.0704
+  },
+  {
+    "key": "login",
+    "w": 768,
+    "reference": {
+      "width": 768,
+      "height": 1044,
+      "over": 0
+    },
+    "actual": {
+      "width": 768,
+      "height": 1044,
+      "over": 0
+    }
+  },
+  {
+    "key": "login",
+    "w": 1920,
+    "reference": {
+      "width": 1920,
+      "height": 980,
+      "over": 0
+    },
+    "actual": {
+      "width": 1920,
+      "height": 980,
+      "over": 0
+    }
+  },
+  {
+    "key": "licenses",
+    "w": 1440,
+    "reference": {
+      "width": 1440,
+      "height": 1150,
+      "over": 0
+    },
+    "actual": {
+      "width": 1440,
+      "height": 1150,
+      "over": 0
+    },
+    "pct": 0.0893
+  },
+  {
+    "key": "licenses",
+    "w": 390,
+    "reference": {
+      "width": 390,
+      "height": 1587,
+      "over": 0
+    },
+    "actual": {
+      "width": 390,
+      "height": 1587,
+      "over": 0
+    },
+    "pct": 0.2448
+  },
+  {
+    "key": "licenses",
+    "w": 768,
+    "reference": {
+      "width": 768,
+      "height": 1659,
+      "over": 0
+    },
+    "actual": {
+      "width": 768,
+      "height": 1659,
+      "over": 0
+    }
+  },
+  {
+    "key": "licenses",
+    "w": 1920,
+    "reference": {
+      "width": 1920,
+      "height": 1150,
+      "over": 0
+    },
+    "actual": {
+      "width": 1920,
+      "height": 1150,
+      "over": 0
+    }
+  },
+  {
+    "key": "download",
+    "w": 1440,
+    "reference": {
+      "width": 1440,
+      "height": 1499,
+      "over": 0
+    },
+    "actual": {
+      "width": 1440,
+      "height": 1499,
+      "over": 0
+    },
+    "pct": 0.0625
+  },
+  {
+    "key": "download",
+    "w": 390,
+    "reference": {
+      "width": 390,
+      "height": 1955,
+      "over": 0
+    },
+    "actual": {
+      "width": 390,
+      "height": 1955,
+      "over": 0
+    },
+    "pct": 0.1642
+  },
+  {
+    "key": "download",
+    "w": 768,
+    "reference": {
+      "width": 768,
+      "height": 1793,
+      "over": 0
+    },
+    "actual": {
+      "width": 768,
+      "height": 1793,
+      "over": 0
+    }
+  },
+  {
+    "key": "download",
+    "w": 1920,
+    "reference": {
+      "width": 1920,
+      "height": 1499,
+      "over": 0
+    },
+    "actual": {
+      "width": 1920,
+      "height": 1499,
+      "over": 0
+    }
+  },
+  {
+    "key": "mail",
+    "w": 640,
+    "reference": {
+      "width": 640,
+      "height": 980,
+      "over": 0
+    },
+    "actual": {
+      "width": 640,
+      "height": 980,
+      "over": 0
+    },
+    "pct": 0.4254
+  },
+  {
+    "key": "mail",
+    "w": 768,
+    "reference": {
+      "width": 768,
+      "height": 980,
+      "over": 0
+    },
+    "actual": {
+      "width": 768,
+      "height": 980,
+      "over": 0
+    }
+  },
+  {
+    "key": "mail",
+    "w": 1920,
+    "reference": {
+      "width": 1920,
+      "height": 980,
+      "over": 0
+    },
+    "actual": {
+      "width": 1920,
+      "height": 980,
+      "over": 0
+    }
+  }
+]

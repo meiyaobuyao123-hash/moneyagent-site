@@ -45,10 +45,10 @@ export function store(cfg:Config){
   const mid=randomUUID()
   await c.query('insert into mail(id,payload) values($1,$2)',[mid,v.seal('mail/'+mid,JSON.stringify({to,type,info}))])
  }
- async function provision(c:Tx,to:string){
+ async function provision(c:Tx,to:string,details:Record<string,string>={}){
   const lic=randomUUID(),x=issue(),until=nextYear(cnDay(Date.now()),'')
   await c.query("insert into licenses(id,email_hash,email,code_hash,sealed,suffix,status,until_day) values($1,$2,$3,$4,$5,$6,'active',$7)",[lic,emailId(to),v.seal('email',to),v.mac('code',x),v.seal('license/'+lic,x),x.slice(-4),until])
-  await mail(c,to,'授权码',{code:display(x),until})
+  await mail(c,to,'授权码',{...details,start:cnDay(Date.now()),code:display(x),until})
   return {lic,until}
  }
  async function create(c:Tx,to:string,renew?:string){
@@ -79,7 +79,7 @@ export function store(cfg:Config){
     check(l.status==='active'&&l.email_hash===o.email_hash&&l.until_day,'请人工核对续费')
     lic=l.id;prev=l.until_day;until=nextYear(cnDay(Date.now()),prev)
     await c.query('update licenses set until_day=$2 where id=$1',[lic,until]);await mail(c,to,'续费成功',{until})
-   }else ({lic,until}=await provision(c,to))
+   }else ({lic,until}=await provision(c,to,{order:o.id,price:'¥'+(o.amount/100).toFixed(2)}))
    await c.query("update orders set state='issued',lic=$2,prev_day=$3,new_day=$4 where id=$1",[o.id,lic,prev,until])
    return 'issued'
   })
@@ -87,7 +87,7 @@ export function store(cfg:Config){
  async function receipt(c:Tx,cookie:string){
   const o=await one(c,"select o.*,l.sealed,l.until_day,l.email_hash as owner from orders o left join licenses l on o.lic=l.id where receipt=$1 and coalesce(paid,o.created)>now()-interval '24 hours'",[v.mac('receipt',cookie)])
   check(o,'请用邮箱登录',401)
-  return {id:o.id,state:o.state,expires:o.created.getTime()+900000,amount:o.amount,until:o.until_day,code:o.state==='issued'&&o.owner===o.email_hash?display(v.open('license/'+o.lic,o.sealed)):null}
+  return {id:o.id,mail:v.open('email',o.email).replace(/^(.).*@/,'$1***@'),state:o.state,expires:o.created.getTime()+900000,amount:o.amount,until:o.until_day,code:o.state==='issued'&&o.owner===o.email_hash?display(v.open('license/'+o.lic,o.sealed)):null}
  }
  async function poll(){
   await cfg.pool.query("update orders set state='expired' where state='pending' and created<=now()-interval '15 minutes'")
