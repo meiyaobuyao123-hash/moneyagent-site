@@ -1,0 +1,58 @@
+import Fastify from 'fastify'
+import cookie from '@fastify/cookie'
+import limit from '@fastify/rate-limit'
+import {id} from './core.ts'
+import {check,eq,Fault,one,uuid,type Store} from './store.ts'
+export const life=86400
+export function api(s:Store){
+ const app=Fastify({bodyLimit:32768,logger:false,trustProxy:false})
+ const {cfg,v}=s
+ app.register(cookie)
+ app.register(limit,{max:180,timeWindow:60000})
+ const opts={path:'/',secure:true,httpOnly:true,sameSite:'lax' as const}
+ app.setErrorHandler((err:any,_,rep)=>{
+  const code=err instanceof Fault?err.statusCode:([400,404,413,415,429].includes(err.statusCode)?err.statusCode:500)
+  rep.status(code).send({error:err instanceof Fault?err.message:code===429?'请求过多，请稍后再试。':'暂时不能处理请求，请稍后重试。'})
+ })
+ app.addHook('preHandler',async(req,rep)=>{
+  const path=req.url.split('?')[0]
+  const admin=path.startsWith('/admin/')||path==='/admin'
+  const origin=admin?cfg.adminOrigin:cfg.origin
+  check(req.host===new URL(origin).host,'站点不匹配',403)
+  rep.headers({'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'",'Strict-Transport-Security':'max-age=31536000','referrer-policy':'no-referrer','X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff','Permissions-Policy':'camera=(),microphone=(),geolocation=()'})
+  if(admin)rep.header('X-Robots-Tag','noindex, nofollow')
+  if(path.includes('/api/'))rep.header('Cache-Control','private, no-store')
+  if(!['GET','HEAD'].includes(req.method)&&!['/api/pay/notify','/api/activate','/api/check','/api/unbind'].includes(path)){
+   const session=req.cookies['__Host-session']||''
+   check(req.headers.origin===origin&&req.cookies['__Host-xs']&&eq(v.mac('csrf',req.cookies['__Host-xs']+session),String(req.headers['x-csrf'])),'请刷新页面后重试',403)
+  }
+ })
+ for(const url of ['/api/init','/admin/api/init'])app.get(url,async(req,rep)=>{
+  const token=req.cookies['__Host-xs']||id();rep.setCookie('__Host-xs',token,opts)
+  return {csrf:v.mac('csrf',token+(req.cookies['__Host-session']||'')),mock:cfg.channel.name==='mock',price:cfg.price,renewal:cfg.renewal}
+ })
+ app.post('/api/orders',async(req,rep)=>{
+  const b=req.body as any;check(b?.consent===true&&b?.chip==='apple','请检查芯片和协议。')
+  const order=await s.transaction(c=>s.create(c,b.email))
+  rep.setCookie('__Host-receipt',order.receipt,{...opts,maxAge:life})
+  return {amount:order.amount,expires:order.expires}
+ })
+ const order=(cookie='')=>s.transaction(c=>s.receipt(c,cookie))
+ app.get('/api/receipt',req=>order(req.cookies['__Host-receipt']))
+ app.post('/api/pay/notify',async req=>{
+  const {p,signature}=req.body as any
+  check(p&&signature)
+  await s.accept(p,signature)
+  return {ok:true}
+ })
+ if(!cfg.prod&&cfg.channel.name==='mock'){
+  app.post('/api/simulate',async req=>{
+   const o=await order(req.cookies['__Host-receipt'])
+   check(o.state==='pending'&&o.expires>Date.now(),'订单已过期')
+   const p={order:o.id,transaction:'demo-'+o.id,merchant:'demo',amount:o.amount,currency:'CNY',channel:'mock'}
+   await s.accept(p,(cfg.channel as any).capture(p));return {ok:true}
+  })
+ }
+ for(const path of ['/api/activate','/api/check','/api/unbind'])app.post(path,req=>s.license(path,req.body,req.ip))
+ return app
+}

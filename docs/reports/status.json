@@ -113,5 +113,55 @@
     "通过",
     "src/core.ts state",
     "core.test.ts 状态穷举（纯函数）"
+  ],
+  "五-5": [
+    "通过",
+    "src/store.ts、migrations/001.sql、src/api.ts",
+    "store.test.ts 并发、过期到账、模拟付款及 core.test.ts"
+  ],
+  "六-4": [
+    "通过",
+    "src/store.ts、migrations/001.sql、src/api.ts",
+    "store.test.ts 并发、过期到账、模拟付款及 core.test.ts"
+  ],
+  "十一-2": [
+    "通过",
+    "src/store.ts、migrations/001.sql、src/api.ts",
+    "store.test.ts 并发、过期到账、模拟付款及 core.test.ts"
+  ],
+  "十一-3": [
+    "通过",
+    "src/store.ts、migrations/001.sql、src/api.ts",
+    "store.test.ts 并发、过期到账、模拟付款及 core.test.ts"
+  ],
+  "十一-5": [
+    "通过",
+    "src/store.ts、migrations/001.sql、src/api.ts",
+    "store.test.ts 并发、过期到账、模拟付款及 core.test.ts"
+  ],
+  "十一-6": [
+    "通过",
+    "src/store.ts、migrations/001.sql、src/api.ts",
+    "store.test.ts 并发、过期到账、模拟付款及 core.test.ts"
+  ],
+  "十一-7": [
+    "通过",
+    "src/store.ts、migrations/001.sql、src/api.ts",
+    "store.test.ts 并发、过期到账、模拟付款及 core.test.ts"
+  ],
+  "十一-8": [
+    "通过",
+    "src/store.ts、migrations/001.sql、src/api.ts",
+    "store.test.ts 并发、过期到账、模拟付款及 core.test.ts"
+  ],
+  "十五-W4": [
+    "通过",
+    "src/store.ts、migrations/001.sql、src/api.ts",
+    "store.test.ts 并发、过期到账、模拟付款及 core.test.ts"
+  ],
+  "十六-D": [
+    "通过",
+    "src/store.ts、migrations/001.sql、src/api.ts",
+    "store.test.ts 并发、过期到账、模拟付款及 core.test.ts"
   ]
 }
