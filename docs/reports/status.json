@@ -178,5 +178,45 @@
     "通过",
     "pages/、src/web、scripts/build.ts",
     "pages.test.ts、comparison/site/checks.json"
+  ],
+  "十二-2": [
+    "未做",
+    "src/api.ts、src/users.ts、src/store.ts",
+    "users.test.ts、store.test.ts"
+  ],
+  "十二-6": [
+    "未做",
+    "src/api.ts、src/users.ts、src/store.ts",
+    "users.test.ts、store.test.ts"
+  ],
+  "十二-8": [
+    "未做",
+    "src/api.ts、src/users.ts、src/store.ts",
+    "users.test.ts、store.test.ts"
+  ],
+  "十二-9": [
+    "未做",
+    "src/api.ts、src/users.ts、src/store.ts",
+    "users.test.ts、store.test.ts"
+  ],
+  "十二-1": [
+    "通过",
+    "src/users.ts 的 pin、login",
+    "users.test.ts 及 keyboard.mjs（同一路径，不按是否购买分支）"
+  ],
+  "十二-5": [
+    "通过",
+    "src/api.ts、src/store.ts",
+    "users.test.ts 五次失败，Fastify 全局限流"
+  ],
+  "十五-W5": [
+    "通过",
+    "src/users.ts 和 src/web/admin.ts",
+    "users.test.ts、keyboard.mjs、comparison/admin/checks.json"
+  ],
+  "四-7": [
+    "通过",
+    "pages/licenses.html、src/web/admin.ts",
+    "keyboard.mjs 解绑确认"
   ]
 }

@@ -1,3 +1,4 @@
+import {users} from './users.ts'
 import Fastify from 'fastify'
 import cookie from '@fastify/cookie'
 import limit from '@fastify/rate-limit'
@@ -54,5 +55,6 @@ export function api(s:Store){
   })
  }
  for(const path of ['/api/activate','/api/check','/api/unbind'])app.post(path,req=>s.license(path,req.body,req.ip))
+ users(app,s)
  return app
 }

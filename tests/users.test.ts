@@ -1,0 +1,73 @@
+import {test} from 'node:test'
+import a from 'node:assert/strict'
+import {setup} from './db.ts'
+import {api} from '../src/api.ts'
+import {setupToken,totp,base32} from '../src/users.ts'
+import {deliver} from '../src/mail.ts'
+import {id} from '../src/core.ts'
+import {randomBytes} from 'node:crypto'
+export function visitor(app:ReturnType<typeof api>,admin=false){
+ const host=admin?'admin.localhost':'localhost',prefix=admin?'/admin/api/':'/api/'
+ const cookies:Record<string,string>={}
+ async function req(path:string,data?:any){
+  const headers:Record<string,string>={host,origin:'https://'+host}
+  if(data)headers['x-csrf']=(await req('init')).body.csrf
+  const r=await app.inject({method:data?'POST':'GET',url:prefix+path,headers,cookies,payload:data})
+  for(const k of r.cookies)cookies[k.name]=k.value
+  return {code:r.statusCode,body:r.json() as any}
+ }
+ return req
+}
+test('邮箱一次性登录、重复与过期、跨账号拒绝、十分钟解绑',async t=>{
+ const {s,pool,to,done,count}=await setup(),app=api(s);t.after(async()=>{await app.close();await done()})
+ const r=visitor(app),other=visitor(app)
+ const me=await s.transaction(c=>s.provision(c,to)),theirs=await s.transaction(c=>s.provision(c,'other'+'@'+'example.invalid'))
+ a.deepEqual((await r('pin',{email:to})).body,(await other('pin',{email:'unused'+'@'+'example.invalid'})).body)
+ await r('pin',{email:to});a.equal(await count('sends'),2)
+ let pin=''
+ while(await deliver(s,async msg=>{if(msg.to===to&&msg.info.pin)pin=msg.info.pin})){}
+ a.equal(pin.length,6)
+ a.equal((await r('login',{pin,email:to})).code,200)
+ a.equal((await other('login',{pin,email:to})).code,403)
+ a.equal((await other('licenses')).code,401)
+ a.equal((await r('licenses')).body.items.length,1)
+ a.equal((await r('reveal',{lic:theirs.lic})).code,404)
+ a.equal((await r('reveal',{lic:me.lic})).code,200)
+ a.equal((await r('renew',{lic:me.lic,chip:'apple',consent:true})).code,200)
+ await pool.query("update sessions set verified=now()-interval '11 minutes'")
+ a.equal((await r('unbind-web',{lic:me.lic})).code,401)
+ await r('logout',{});a.equal((await r('licenses')).code,401)
+ await pool.query("update sends set at=now()-interval '70 seconds'")
+ await r('pin',{email:to})
+ let pin2=''
+ await deliver(s,async msg=>{pin2=msg.info.pin})
+ for(let i=0;i<5;i++)a.equal((await r('login',{email:to,pin:'wrong'})).code,403)
+ a.equal((await r('login',{email:to,pin:pin2})).code,403)
+})
+test('后台首次设置、动态码和会话独立、审计禁止修改',async t=>{
+ const {s,pool,to,done,count}=await setup(),app=api(s);t.after(async()=>{await app.close();await done()})
+ const admin=visitor(app,true),token=await setupToken(s),password=id()
+ a.equal((await admin('dashboard')).code,401)
+ const init=await admin('setup',{token})
+ a.equal(init.code,200)
+ const seed=Buffer.from(s.v.open('otp',(await pool.query('select seed from admins')).rows[0].seed),'base64url')
+ a.ok(base32(seed)===init.body.secret)
+ const pin=totp(seed,Math.floor(Date.now()/30000))
+ a.equal((await admin('setup',{token,password,pin})).code,200)
+ await a.rejects(setupToken(s))
+ a.equal((await admin('dashboard')).code,200)
+ const b={action:'issue',email:to,reason:'测试补发'}
+ a.equal((await admin('action',b)).code,403)
+ await pool.query('update admins set last_step=null')
+ a.equal((await admin('action',{...b,pin:totp(seed,Math.floor(Date.now()/30000))})).code,200)
+ a.equal(await count('audit'),1);a.equal(await count('licenses'),1)
+ for(const q of ['delete from audit','truncate audit',"update audit set reason='a'"])await a.rejects(pool.query(q))
+ await pool.query("update sessions set expires=now()-interval '1 second'")
+ a.equal((await admin('dashboard')).code,401)
+})
+test('激活失败五次限流，设备信息限制，非法签名不生成通行证',async t=>{
+ const {s,client,done,count}=await setup();t.after(done)
+ const c=client()
+ for(let i=0;i<5;i++)await a.rejects(c.act('bad'),/验证失败/)
+ await a.rejects(c.act('bad'),/15 分钟/);a.equal(await count('devices'),0)
+})

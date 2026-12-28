@@ -1,0 +1,28 @@
+import {readFileSync,existsSync} from 'node:fs'
+import {resolve} from 'node:path'
+import {api} from './api.ts'
+import type {Store} from './store.ts'
+import {check} from './store.ts'
+export function siteApp(s:Store,dir='dist'){
+ const app=api(s)
+ const assets=new Map<string,Buffer>()
+ for(const area of ['','admin/']){
+  for(const file of area?['overview','list','detail','release','orders','audit','settings','adminlogin']:['index','login','success','purchase','licenses','download','activate','terms','privacy','risk','contact','refund','maintenance','404','500']){
+   for(const ext of ['html','css','js']){
+    const key=area+(ext==='js'?'site':file)+'.'+ext
+    assets.set('/'+key,readFileSync(resolve(dir,key)))
+   }
+  }
+ }
+ app.get('/*',async (req,rep)=>{
+  let path=req.url.split('?')[0]
+  if(path==='/')path='/index'
+  if(path==='/admin/'||path==='/admin')path='/admin/overview'
+  if(!path.includes('.'))path+='.html'
+  const asset=assets.get(path)
+  if(!asset)return rep.code(404).type('text/html; charset=utf-8').send(assets.get('/404.html'))
+  rep.header('Cache-Control','no-store')
+  return rep.type((path.endsWith('.html')?'text/html':path.endsWith('.css')?'text/css':'text/javascript')+'; charset=utf-8').send(asset)
+ })
+ return app
+}

@@ -1,0 +1,6 @@
+dialog{border:1px solid #e2e4e9;border-radius:28px;padding:32px;width:min(92vw,500px);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#1c1d21}
+dialog::backdrop{background:rgb(11 18 32 / .32)}dialog label,.loginform label{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.loginform{max-width:470px;margin:40px auto}dialog .bt,.mn>.dg>section>.bt{margin:12px 12px 0 0}
+dialog [role=alert],.pill.off{color:#c22f2a}#extras{padding-top:24px;overflow-wrap:anywhere}
+#extras>.ac2,.mn .ev .ac2{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:18px 0;border-top:1px solid #e2e4e9}
+@media(max-width:600px){.mn .dg .ev{padding:0}.loginform code{overflow-wrap:anywhere}}

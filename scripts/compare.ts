@@ -31,14 +31,16 @@ for(const {key,f,width} of JSON.parse(read('tests/views.json','utf8'))){
    if(u.pathname.includes('/api/')){
     const key=u.pathname.split('/').pop()!
     const sample={mail:'n***'+'@example.com',code:'MA-••••-••••-••••-C5R8',until:'2028-01-08',id:'下单后生成',state:'issued',model:'MacBook Pro',start:'2027-01-08',status:'active',order:'2027-01-08，价格待定',left:3,seen:'今天 09:12，正常',version:'1.1.0',suffix:'C5R8'}
-    const data:any={receipt:sample,licenses:{items:[sample],mail:sample.mail},init:{mock:true},dashboard:{total:137,items:[sample],stats:[6,128,9,97],history:[],attention:[],orders:[],audit:[],releases:[],delivery:[],daily:[]}}
+    const six=['C5R8','8TWK','3HQX','P9ZD','R4JV','6NDE'].map((suffix,i)=>({...sample,suffix,model:['MacBook Pro',null,'MacBook Air','Mac mini','iMac','Mac Studio'][i],status:i===4?'disabled':'active',seen:i===3?'2027-02-22':'2027-03-20',until:['2028-01-08','2028-03-20','2027-08-24','2027-05-01',null,'2028-01-31'][i]}))
+    const daily=[1,2,1,3,2,0,1,2,3,2,1,4,2,3,1,2,2,0,1,3,4,2,1,2,3,3,2,1,4,6].map((n,i)=>({day:i?'':'02-19',n}))
+    const data:any={receipt:sample,licenses:{items:[sample],mail:sample.mail},init:{mock:true},dashboard:{total:137,items:six,stats:[6,128,9,97],versions:[{version:'1.1.0',n:86},{version:'1.0.0',n:42}],history:[],attention:[{why:'1 笔付款未匹配到订单',info:'到账金额 价格待定，今天 08:31',label:'处理'},{why:'1 个授权码解绑过于频繁',info:'…3HQX，365 天内已解绑 3 次，又提交了 1 次申请'},{why:'数据库备份正常',info:'今天 03:00 完成。每周会在测试库自动恢复一次，检查备份是否可用'}],orders:[],audit:['核对正常','激活，MacBook Pro','付款成功，自动发码'].map((action,i)=>({ref:sample.id,action,at:['今天 09:12','01-08 10:09','01-08 10:02'][i],who:i===1?'用户':'系统'})),releases:['1.2.0','1.1.0','1.0.1'].map((version,i)=>({version,approved:true,scope:i===2?'withdrawn':'all',issued:'2027-03-02',installs:'86 台',feedback:'正常'})),delivery:[],daily}}
     return r.fulfill({json:data[key]||{}})
    }
    if(!/^\/(admin\/)?[a-z0-9-]+\.(html|css|js)$/.test(u.pathname))return r.fulfill({status:404,body:''})
    if(u.pathname==='/mail.html')return r.fulfill({contentType:'text/html; charset=utf-8',body:mailPage('https://review.invalid',{code:'MA-••••-••••-••••-C5R8',until:'2028-01-08',start:'2027-01-08',order:'下单后生成',price:'价格待定'})})
    return r.fulfill({path:'dist'+u.pathname})
   })
-  await page.goto(target?pathToFileURL(resolve('design/页面/'+f)).href:'https://review.invalid/'+area+key+'.html')
+  await page.goto(target?pathToFileURL(resolve('design/页面/'+f)).href:'https://review.invalid/'+area+key+'.html'+(key==='detail'?'?id='+encodeURIComponent('下单后生成') :''))
   await page.evaluate(()=>document.fonts.ready);await page.waitForTimeout(110)
   if(errors.length){console.log('browser errors',key,errors.slice(0,3));failed=true}
   const m=await page.evaluate(()=>({width:document.documentElement.scrollWidth,height:document.documentElement.scrollHeight,over:[...document.querySelectorAll('p,h1,h2,h3,h4,button,dd,dt')].filter(x=>x.clientWidth>0&&x.scrollWidth-x.clientWidth>2).length}))

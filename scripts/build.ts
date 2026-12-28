@@ -25,6 +25,18 @@ for(const key of [...Object.keys(titles),...Object.keys(supplementary)]){
   if(['privacy','terms','risk','refund'].includes(key)&&!site.reviewed)$('main p').after('<p>草稿，尚未确认。</p>')
   if(key==='activate')$('main a').before('<a class="bt b2" id="open">打开 MoneyAgent</a> ')
  }
+ if(isAdmin){
+  $('.sb a').each((i,e)=>{$(e).attr('href','/admin/'+['overview','orders','list','release','audit','settings'][i])})
+  if(key!=='adminlogin')$('main').attr('hidden','')
+  if(key==='detail')$('main>a').attr('href','/admin/list')
+  if(key==='list'||key==='release')$('tbody tr').slice(1).remove()
+  if(key==='list')$('main>div:last-child p').text('后台不会收到用户的 Key、持仓和聊天内容。')
+  if(key==='release'){$('main>p').remove();$('.g2 .pill').text('等待核验')}
+  if(key==='overview'){$('main>section>div').empty();$('.vl').remove();$('.kp b,.tt .sub,.pn b,.bars').empty()}
+  if(key==='detail')$('.ev').empty()
+  if(key==='adminlogin')$('.sb').remove()
+  $('a[href^=后台]').attr('href','/admin/list')
+ }
  if(isAdmin&&key!==template)$('main').html('<h1>'+titles[key]+'</h1><div id="extras"></div>')
  $('[data-cfg]').each((_,e)=>{$(e).text(String(site[$(e).attr('data-cfg') as keyof typeof site]))})
  if(key==='purchase')$('[data-qr]').text(site.qr)
