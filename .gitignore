@@ -1,0 +1,15 @@
+node_modules/
+.build/
+.env
+.env.*
+.local/
+dist/
+coverage/
+*.log
+*.key
+*.pem
+*.dump
+*.pgdata
+.DS_Store
+design/
+secrets/
