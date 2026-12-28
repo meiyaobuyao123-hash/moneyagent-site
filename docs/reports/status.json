@@ -23,5 +23,95 @@
     "通过",
     "docs/specs/manifest.sha256、W1.md",
     "archive.test.ts、rules.py、gh repo view"
+  ],
+  "五-1": [
+    "通过",
+    "src/core.ts",
+    "core.test.ts 授权码、设备和 Ed25519 向量"
+  ],
+  "五-2": [
+    "通过",
+    "src/core.ts",
+    "core.test.ts 授权码、设备和 Ed25519 向量"
+  ],
+  "五-3": [
+    "通过",
+    "src/core.ts",
+    "core.test.ts 授权码、设备和 Ed25519 向量"
+  ],
+  "五-4": [
+    "通过",
+    "src/core.ts",
+    "core.test.ts 授权码、设备和 Ed25519 向量"
+  ],
+  "六-1": [
+    "通过",
+    "src/core.ts",
+    "core.test.ts 授权码、设备和 Ed25519 向量"
+  ],
+  "七-1": [
+    "通过",
+    "src/core.ts",
+    "core.test.ts 授权码、设备和 Ed25519 向量"
+  ],
+  "七-2": [
+    "通过",
+    "src/core.ts",
+    "core.test.ts 授权码、设备和 Ed25519 向量"
+  ],
+  "十五-W2": [
+    "通过",
+    "src/core.ts",
+    "core.test.ts 授权码、设备和 Ed25519 向量"
+  ],
+  "八-1": [
+    "通过",
+    "src/core.ts state",
+    "core.test.ts 状态穷举（纯函数）"
+  ],
+  "八-2": [
+    "通过",
+    "src/core.ts state",
+    "core.test.ts 状态穷举（纯函数）"
+  ],
+  "八-3": [
+    "通过",
+    "src/core.ts state",
+    "core.test.ts 状态穷举（纯函数）"
+  ],
+  "八-4": [
+    "通过",
+    "src/core.ts state",
+    "core.test.ts 状态穷举（纯函数）"
+  ],
+  "八-5": [
+    "通过",
+    "src/core.ts state",
+    "core.test.ts 状态穷举（纯函数）"
+  ],
+  "八-6": [
+    "通过",
+    "src/core.ts state",
+    "core.test.ts 状态穷举（纯函数）"
+  ],
+  "八-7": [
+    "通过",
+    "src/core.ts state",
+    "core.test.ts 状态穷举（纯函数）"
+  ],
+  "八-8": [
+    "通过",
+    "src/core.ts state",
+    "core.test.ts 状态穷举（纯函数）"
+  ],
+  "八-9": [
+    "通过",
+    "src/core.ts state",
+    "core.test.ts 状态穷举（纯函数）"
+  ],
+  "八-10": [
+    "通过",
+    "src/core.ts state",
+    "core.test.ts 状态穷举（纯函数）"
   ]
 }

@@ -1,0 +1,36 @@
+{
+  "name": "moneyagent-site",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24.7.0 <25"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 tests/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.ts",
+    "start": "node src/server.ts"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/rate-limit": "^10.3.0",
+    "@fastify/static": "^9.3.0",
+    "fastify": "^5.12.10",
+    "nodemailer": "^8.0.11",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "@types/pngjs": "^6.0.5",
+    "cheerio": "^1.2.0",
+    "esbuild": "^0.27.7",
+    "lighthouse": "^13.9.1",
+    "pixelmatch": "^8.0.0",
+    "playwright": "^1.66.1",
+    "pngjs": "^7.0.0",
+    "typescript": "^5.9.3"
+  }
+}
