@@ -2,6 +2,7 @@
 # 只能在专用临时 runner 上使用，绝不把发布凭据传给演练。
 set -euo pipefail
 umask 077
+trap 'echo "stopped at line $LINENO" >&2' ERR
 [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_OS:-} == Linux && ${GITHUB_EVENT_NAME:-} == workflow_dispatch && ${REVIEW_RUNNER:-} == github-hosted ]] || exit 12
 export APPROVED_STAGING_HOST=$(hostname) PORT_REVIEW=dedicated MODE=staging
 export SITE_HOST=site.test ADMIN_HOST=admin.test DELIVERY=off BIND_ADDR=127.0.0.1
@@ -18,6 +19,8 @@ chmod 644 "$CADDY_RULES"
 # 只为本次隔离容器准备可读的配置挂载。
 chmod 755 ops migrations
 chmod 644 ops/migrate.sh migrations/001.sql
+test "$(id -u)" = 0
+git status --porcelain --untracked-files=no
 openssl rand 32 > "$cfg/app/storage"
 openssl genpkey -algorithm ED25519 -out "$cfg/app/lease"
 openssl rand -hex 32 > "$cfg/pg/admin"

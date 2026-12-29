@@ -12,5 +12,5 @@ docker ps --format '{{.Names}} {{.Ports}}'
 ports=$(ss -H -lnt '( sport = :80 or sport = :443 )')
 udp=$(ss -H -lnu 'sport = :443')
 if [ -n "$ports$udp" ]; then printf '占用，停止首次部署\n%s\n%s\n' "$ports" "$udp"; exit 13; fi
-usage=$(df -P / | awk 'END{sub(/%/,"",$5); print $5}')
+usage=$(df -P "/srv/moneyagent-${MODE:-staging}" | awk 'END{sub(/%/,"",$5); print $5}')
 [ "$usage" -le 80 ] || exit 18

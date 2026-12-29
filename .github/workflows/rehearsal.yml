@@ -28,4 +28,6 @@ jobs:
         timeout-minutes: 13
         env:
           REVIEW_RUNNER: ${{ runner.environment }}
-        run: bash ops/rehearse.sh
+        run: |
+          sudo env GITHUB_ACTIONS=true RUNNER_OS="$RUNNER_OS" GITHUB_EVENT_NAME="$GITHUB_EVENT_NAME" \
+            RUNNER_TEMP="$RUNNER_TEMP" REVIEW_RUNNER="$REVIEW_RUNNER" bash ops/rehearse.sh
