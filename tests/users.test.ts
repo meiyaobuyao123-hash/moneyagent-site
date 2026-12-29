@@ -19,6 +19,24 @@ export function visitor(app:ReturnType<typeof api>,admin=false){
  }
  return req
 }
+test('G11 有无授权的请求状态、内容和计时对照',async t=>{
+ const {s,to,done}=await setup(),app=api(s);t.after(async()=>{await app.close();await done()})
+ await s.transaction(c=>s.provision(c,to))
+ const req=visitor(app)
+ const groups:[number[],number[]]=[[],[]]
+ const addresses=[to,'unlisted'+'@'+'example.invalid']
+ for(let i=0;i<12;i++)for(const k of i%2?[1,0]:[0,1]){
+  const begin=performance.now()
+  const reply=await req('pin',{email:addresses[k]})
+  const elapsed=performance.now()-begin
+  a.deepEqual(reply,{code:200,body:{ok:true}})
+  a.ok(elapsed>=148)
+  groups[k].push(elapsed)
+ }
+ const medians=groups.map(g=>g.sort((x,y)=>x-y)[6])
+ t.diagnostic('G11 ms ordered and absent '+medians.map(x=>x.toFixed(1)).join(' / '))
+ a.ok(Math.abs(medians[0]-medians[1])<10)
+})
 test('邮箱一次性登录、重复与过期、跨账号拒绝、十分钟解绑',async t=>{
  const {s,pool,to,done,count}=await setup(),app=api(s);t.after(async()=>{await app.close();await done()})
  const r=visitor(app),other=visitor(app)

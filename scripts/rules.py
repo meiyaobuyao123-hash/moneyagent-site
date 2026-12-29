@@ -12,9 +12,11 @@ for line in next(p.Path('docs/specs').glob('MoneyAgent*.md')).read_text().splitl
  rules.append((section+'-'+k,r))
 assert len(set(k for k,_ in rules))==len(rules)
 status=json.loads(p.Path('docs/reports/status.json').read_text())
+assert set(status)=={k for k,_ in rules} and len(rules)==156
+assert all(len(v)==3 and all(v) for v in status.values())
 out=['# 官网与授权逐条复核','', '跨阶段条款须全部有证据才计通过。每节未编号的段落从“补1”起计。','', '|编号|规则|代码或证据|测试|结果|','|---|---|---|---|---|']
 for k,r in rules:
- s=status.get(k,['未做','尚无完整证据','未执行'])
+ s=status[k]
  assert s[0] in ['通过','失败','未做']
  out.append('|'+ '|'.join(x.replace('|','&#124;') for x in (k,r,s[1],s[2],s[0]))+'|')
 p.Path('docs/reports/规则对照_官网与授权.md').write_text('\n'.join(out)+'\n')

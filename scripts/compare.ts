@@ -18,6 +18,7 @@ for(const {key,f,width} of JSON.parse(read('tests/views.json','utf8'))){
  const area=admin?'admin/':''
  for(const w of [width,...(key==='mail'?[]:[390]),768,1920]){
  const pics:PNG[]=[]
+ let privateReference:PNG|undefined
  const checks=[]
  for(const target of [true,false]){
   const page=await browser.newPage({viewport:{width:w,height:980},reducedMotion:'reduce',timezoneId:'Asia/Shanghai',locale:'zh-CN'})
@@ -47,6 +48,16 @@ for(const {key,f,width} of JSON.parse(read('tests/views.json','utf8'))){
   checks.push(m)
   if(!target&&(m.width>w||m.over))failed=true
   if(w===width||w===390)pics.push(PNG.sync.read(await page.screenshot({fullPage:true,animations:'disabled'})))
+  if(target&&w===390&&key==='success'){
+   // 保持原始分母与截图，另存一份设计端也使用同一个遮罩的复核图，不导出示例码。
+   await page.locator('.lc .l2').first().evaluate(n=>{n.textContent='MA-••••-••••-••••-C5R8'})
+   privateReference=PNG.sync.read(await page.screenshot({fullPage:true,animations:'disabled'}))
+  }
+  if(target&&w===390&&key==='overview'){
+   const item=page.getByText('今年已解绑',{exact:false})
+   await item.evaluate(n=>{n.textContent=n.textContent!.replace('今年已解绑','过去一年已解绑')})
+   privateReference=PNG.sync.read(await page.screenshot({fullPage:true,animations:'disabled'}))
+  }
   await page.close()
  }
  const row:any={key,w,reference:checks[0],actual:checks[1]}
@@ -57,6 +68,26 @@ for(const {key,f,width} of JSON.parse(read('tests/views.json','utf8'))){
   const diff=frame(),overlay=frame()
   const count=pixelmatch(left.data,right.data,diff.data,width,height,{threshold:.1})
   for(let j=0;j<left.data.length;j++)overlay.data[j]=Math.round((left.data[j]+right.data[j])/2)
+  if(w===390&&['success','overview'].includes(key)){
+   const ref=privateReference||left // secondary comparison only
+   if(ref.width!==width||ref.height!==height)throw Error('设计图与实际图画布不等')
+   save(out+'/'+key+'-390-design.png',PNG.sync.write(key==='overview'?left:ref))
+   // 所有导出的付款成功叠图保持样本码遮挡，原始像素差仍由上面的独立 diff 计量。
+   if(privateReference){
+    const m=frame(),mix=frame()
+    pixelmatch(ref.data,right.data,m.data,width,height,{threshold:.1})
+    for(let j=0;j<mix.data.length;j++)mix.data[j]=Math.round((ref.data[j]+right.data[j])/2)
+    let n=0
+    const start=key==='overview'?960:480
+    for(let y=start;y<start+240;y++)for(let x=0;x<width;x++){
+     const i=(y*width+x)*4
+     if(m.data[i]===255&&!m.data[i+1]&&!m.data[i+2])n++
+    }
+    row[key==='overview'?'periodMatched960':'maskMatched480']=100*n/(width*240)
+    if(key==='success')mix.data.copy(overlay.data)
+    save(out+'/'+key+'-390-matched-overlay.png',PNG.sync.write(mix))
+   }
+  }
   row.pct=Number((100*count/(width*height)).toFixed(4))
   for(const [name,p] of Object.entries({overlay,diff,actual:right}))save(out+'/'+key+'-'+w+'-'+name+'.png',PNG.sync.write(p))
  }

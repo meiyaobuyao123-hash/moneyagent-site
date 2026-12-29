@@ -16,8 +16,8 @@
   ],
   "一-5": [
     "通过",
-    "docs/specs/manifest.sha256、W1.md",
-    "archive.test.ts、rules.py、gh repo view"
+    "scripts/rules.py、docs/reports/status.json",
+    "156 条唯一映射和缺号检查"
   ],
   "十五-W1": [
     "通过",
@@ -202,7 +202,7 @@
   "十二-1": [
     "未做",
     "src/users.ts",
-    "同一响应、150 ms 下限，未比较耗时分布"
+    "users.test.ts G11 两组 151.7 ms，邮件小时上限未独立覆盖"
   ],
   "十二-5": [
     "通过",
@@ -275,9 +275,9 @@
     "store、guard、crash 合成隔离环境"
   ],
   "十六-补2": [
-    "未做",
-    "安全用例.md 11 至 18",
-    "邮箱时延分布未测"
+    "通过",
+    "src/users.ts、src/api.ts、migrations/001.sql",
+    "安全用例.md G11 至 G18"
   ],
   "十六-补5": [
     "通过",
@@ -291,13 +291,13 @@
   ],
   "十六-K": [
     "未做",
-    "W6.md",
-    "模拟盘 24 小时长测期间不做压测"
+    "ops/load.mjs、Ubuntu演练.md",
+    "50 并发两机通过，公网实测等部署"
   ],
   "十六-L": [
     "未做",
-    "文案核对.md",
-    "正式发布受阻，文案有未核实的功能"
+    "scripts/claims.mjs、文案核对.md",
+    "功能候选句与建议，未核全动态内容和客户端"
   ],
   "十七-3": [
     "通过",
@@ -335,9 +335,9 @@
     "W 11 页，C 5 页待合并后做"
   ],
   "四-2": [
-    "未做",
-    "site.config.ts、src/web/admin.ts",
-    "补页已生成，部分交互未逐项验收"
+    "通过",
+    "site.config.ts、src/web/admin.ts、src/web/client.ts",
+    "verify-ui.mjs 7 个公共页、4 个管理页及菜单"
   ],
   "四-3": [
     "未做",
@@ -400,64 +400,64 @@
     "轮换演练仅合成，未发安全更新"
   ],
   "十四-1": [
-    "未做",
-    "W7.md、ops/README.md",
-    "缺目标服务器及域名，未做线上验收"
+    "通过",
+    "ops/rehearse.sh、compose.yaml、部署/上线清单.md",
+    "Ubuntu演练.md · 仅准备，不连接，不用 SSH"
   ],
   "十四-2": [
-    "未做",
-    "W7.md、ops/README.md",
-    "缺目标服务器及域名，未做线上验收"
+    "通过",
+    "ops/rehearse.sh、compose.yaml、部署/上线清单.md",
+    "Ubuntu演练.md · 新加坡，备案可选"
   ],
   "十四-3": [
     "未做",
-    "W7.md、ops/README.md",
-    "缺目标服务器及域名，未做线上验收"
+    "ops/rehearse.sh、compose.yaml、部署/上线清单.md",
+    "Ubuntu演练.md · 测试站与正式站"
   ],
   "十四-4": [
     "未做",
-    "W7.md、ops/README.md",
-    "缺目标服务器及域名，未做线上验收"
+    "ops/rehearse.sh、compose.yaml、部署/上线清单.md",
+    "Ubuntu演练.md · 真实凭据由本人管理"
   ],
   "十四-5": [
     "未做",
-    "W7.md、ops/README.md",
-    "缺目标服务器及域名，未做线上验收"
+    "ops/rehearse.sh、compose.yaml、部署/上线清单.md",
+    "Ubuntu演练.md · 容器非 root，防火墙待实机"
   ],
   "十四-6": [
     "未做",
-    "W7.md、ops/README.md",
-    "缺目标服务器及域名，未做线上验收"
+    "ops/rehearse.sh、compose.yaml、部署/上线清单.md",
+    "Ubuntu演练.md · staging 健康及安全头"
   ],
   "十四-7": [
     "未做",
-    "W7.md、ops/README.md",
-    "缺目标服务器及域名，未做线上验收"
+    "ops/rehearse.sh、compose.yaml、部署/上线清单.md",
+    "Ubuntu演练.md · 加密备份与临时恢复已测，周期作业未上机"
   ],
   "十四-8": [
     "未做",
-    "W7.md、ops/README.md",
-    "缺目标服务器及域名，未做线上验收"
+    "ops/rehearse.sh、compose.yaml、部署/上线清单.md",
+    "Ubuntu演练.md · 空间和证书已测，未发真实邮件"
   ],
   "十四-9": [
-    "未做",
-    "W7.md、ops/README.md",
-    "缺目标服务器及域名，未做线上验收"
+    "通过",
+    "ops/rehearse.sh、compose.yaml、部署/上线清单.md",
+    "Ubuntu演练.md · 双架构一键升降"
   ],
   "十四-10": [
     "未做",
-    "W7.md、ops/README.md",
-    "缺目标服务器及域名，未做线上验收"
+    "ops/rehearse.sh、compose.yaml、部署/上线清单.md",
+    "Ubuntu演练.md · 下载断点已测，带宽待上线"
   ],
   "十五-W7": [
     "未做",
-    "W7.md、ops/README.md",
-    "缺目标服务器及域名，未做线上验收"
+    "ops/release.sh、部署/上线清单.md",
+    "V1.1 仅准备，临时机通过，系统级重启未测"
   ],
   "十六-J": [
     "未做",
-    "scripts/review.py",
-    "扫描源码和历史文件，未构建正式镜像与安装包"
+    "ops/scan.py、scripts/review.py",
+    "合成测试日志、错误页、临时镜像及历史树纳入，安装包待客户端"
   ],
   "十六-M": [
     "未做",
@@ -478,5 +478,305 @@
     "通过",
     "官网与授权总结.md",
     "汇总、证据及待办索引"
+  ],
+  "二-2": [
+    "未做",
+    "C1、C4、C5，尚无客户端代码",
+    "等客户端密钥管理及签名验证"
+  ],
+  "二-3": [
+    "通过",
+    "src/server.ts、ops/public.env.template、部署/上线清单.md",
+    "public.test.ts 缺必填拒绝，配置无秘密值"
+  ],
+  "二-4": [
+    "未做",
+    "C1 未接授权地址，现有客户端网络限制保留",
+    "授权出口隔离待 C3"
+  ],
+  "二-5": [
+    "未做",
+    "src/core.ts state、src/store.ts license",
+    "core 状态穷举，客户端执行边界待 C3"
+  ],
+  "三-补1": [
+    "通过",
+    "package.json、scripts/build.ts、Dockerfile、compose.yaml",
+    "check.sh 构建与 Ubuntu演练.md"
+  ],
+  "三-补2": [
+    "通过",
+    "scripts/check.sh、.github/workflows/rehearsal.yml",
+    "本机隔离库和双架构临时机"
+  ],
+  "五-6": [
+    "未做",
+    "src/core.ts、C2 缺输入框",
+    "Luhn32 整理与向量，格子输入待 C2"
+  ],
+  "六-2": [
+    "未做",
+    "src/store.ts license、C1 尚未实现设备端",
+    "guard 重装凭证，users 设备输入，下游待 C1"
+  ],
+  "六-3": [
+    "未做",
+    "src/store.ts license、C1 尚未实现设备端",
+    "guard 重装凭证，users 设备输入，下游待 C1"
+  ],
+  "七-补1": [
+    "通过",
+    "src/core.ts unpack",
+    "core.test.ts Ed25519 向量与凭据绑定"
+  ],
+  "七-3": [
+    "未做",
+    "src/core.ts、C1 未接客户端",
+    "core、guard、simulated 对照，待客户端 双公钥轮换"
+  ],
+  "七-4": [
+    "未做",
+    "src/core.ts、C1 未接客户端",
+    "core、guard、simulated 对照，待客户端 后台唤醒与失败重试"
+  ],
+  "七-5": [
+    "未做",
+    "src/core.ts、C1 未接客户端",
+    "core、guard、simulated 对照，待客户端 重放和降序拒绝"
+  ],
+  "七-6": [
+    "未做",
+    "src/core.ts、C1 未接客户端",
+    "core、guard、simulated 对照，待客户端 双副本恢复"
+  ],
+  "七-7": [
+    "未做",
+    "src/core.ts、C1 未接客户端",
+    "core、guard、simulated 对照，待客户端 时钟回拨"
+  ],
+  "七-8": [
+    "未做",
+    "src/core.ts、C1 未接客户端",
+    "core、guard、simulated 对照，待客户端 模块默认关闭"
+  ],
+  "七-9": [
+    "未做",
+    "src/core.ts、C1 未接客户端",
+    "core、guard、simulated 对照，待客户端 永久授权"
+  ],
+  "八-补1": [
+    "未做",
+    "src/core.ts state、policy，尚无 Rust 共享实现",
+    "状态穷举，跨进程一致性待 C3"
+  ],
+  "八-补2": [
+    "通过",
+    "src/core.ts exposure、state",
+    "core.test.ts 状态穷举和北京时间"
+  ],
+  "八-补3": [
+    "通过",
+    "src/core.ts exposure、state",
+    "core.test.ts 状态穷举和北京时间"
+  ],
+  "九-补1": [
+    "未做",
+    "src/core.ts policy，C2、C3 未接执行端",
+    "核心状态穷举，待客户端 正常及到期提示"
+  ],
+  "九-补2": [
+    "未做",
+    "src/core.ts policy，C2、C3 未接执行端",
+    "核心状态穷举，待客户端 受限状态"
+  ],
+  "九-补3": [
+    "未做",
+    "src/core.ts policy，C2、C3 未接执行端",
+    "核心状态穷举，待客户端 仅保护"
+  ],
+  "九-补4": [
+    "未做",
+    "src/core.ts policy，C2、C3 未接执行端",
+    "核心状态穷举，待客户端 停用"
+  ],
+  "九-补5": [
+    "未做",
+    "src/core.ts policy，C2、C3 未接执行端",
+    "核心状态穷举，待客户端 换机和版本"
+  ],
+  "九-补6": [
+    "未做",
+    "src/core.ts policy，C2、C3 未接执行端",
+    "核心状态穷举，待客户端 策略收尾"
+  ],
+  "九-补7": [
+    "未做",
+    "src/core.ts policy，C2、C3 未接执行端",
+    "核心状态穷举，待客户端 三处守卫"
+  ],
+  "九-补8": [
+    "未做",
+    "src/core.ts policy，C2、C3 未接执行端",
+    "核心状态穷举，待客户端 工具拒绝"
+  ],
+  "十-1": [
+    "未做",
+    "src/users.ts、src/store.ts、src/core.ts",
+    "users 十分钟解绑、simulated 旧机离线，待 C3 真实收尾"
+  ],
+  "十-2": [
+    "未做",
+    "src/users.ts、src/store.ts、src/core.ts",
+    "users 十分钟解绑、simulated 旧机离线，待 C3 真实收尾"
+  ],
+  "十-3": [
+    "通过",
+    "src/store.ts、scripts/verify-failures.mjs",
+    "store 并发激活与解绑、解绑次数变异"
+  ],
+  "十-4": [
+    "未做",
+    "C3 未实现，现有产品不能继承权限",
+    "simulated G23，待迁移与订单设备标记检查"
+  ],
+  "十-补1": [
+    "未做",
+    "C3 未实现，现有产品不能继承权限",
+    "simulated G23，待迁移与订单设备标记检查"
+  ],
+  "十-5": [
+    "未做",
+    "C3 未实现，现有产品不能继承权限",
+    "simulated G23，待迁移与订单设备标记检查"
+  ],
+  "十-6": [
+    "未做",
+    "src/web/admin.ts、src/users.ts",
+    "后台数据展示，未测解绑 24 小时滞后标识"
+  ],
+  "十三-2": [
+    "未做",
+    "src/releases.ts、migrations/001.sql",
+    "releases 受限下载，未测签名发布"
+  ],
+  "十三-1": [
+    "未做",
+    "C4、C5 未接更新程序，服务端见 src/releases.ts",
+    "待客户端 更新签名"
+  ],
+  "十三-5": [
+    "未做",
+    "C4、C5 未接更新程序，服务端见 src/releases.ts",
+    "待客户端 用户确认和安全更新"
+  ],
+  "十三-6": [
+    "未做",
+    "C4、C5 未接更新程序，服务端见 src/releases.ts",
+    "待客户端 安装中断与回退"
+  ],
+  "十三-7": [
+    "未做",
+    "C4、C5 未接更新程序，服务端见 src/releases.ts",
+    "待客户端 降级拒绝"
+  ],
+  "十三-8": [
+    "未做",
+    "C4、C5 未接更新程序，服务端见 src/releases.ts",
+    "待客户端 签名与公证"
+  ],
+  "十三-9": [
+    "未做",
+    "C4、C5 未接更新程序，服务端见 src/releases.ts",
+    "待客户端 助手标识"
+  ],
+  "十三-10": [
+    "未做",
+    "C4、C5 未接更新程序，服务端见 src/releases.ts",
+    "待客户端 账号检查"
+  ],
+  "十三-11": [
+    "未做",
+    "C4、C5 未接更新程序，服务端见 src/releases.ts",
+    "待客户端 关于页及许可证"
+  ],
+  "十五-补1": [
+    "未做",
+    "docs/roadmap.md、W1.md 至 W7.md",
+    "提交顺序检查，未把阶段局部通过当成全过"
+  ],
+  "十五-C1": [
+    "未做",
+    "客户端 C1 尚未开发",
+    "等实际客户端验收"
+  ],
+  "十五-C2": [
+    "未做",
+    "客户端 C2 尚未开发",
+    "等实际客户端验收"
+  ],
+  "十五-C3": [
+    "未做",
+    "客户端 C3 尚未开发",
+    "等实际客户端验收"
+  ],
+  "十五-C4": [
+    "未做",
+    "客户端 C4 尚未开发",
+    "等实际客户端验收"
+  ],
+  "十五-C5": [
+    "未做",
+    "客户端 C5 尚未开发",
+    "等实际客户端验收"
+  ],
+  "十五-C6": [
+    "未做",
+    "客户端 C6 尚未开发",
+    "等实际客户端验收"
+  ],
+  "十五-补2": [
+    "未做",
+    "src/public-config.ts",
+    "等发布决定，未发行"
+  ],
+  "十六-B": [
+    "通过",
+    "src/core.ts、tests/simulated.test.ts",
+    "core 状态穷举 36864，simulated 断网，限授权核心"
+  ],
+  "十六-F": [
+    "未做",
+    "tests/simulated.test.ts",
+    "模拟 48 小时恢复通过，自动调度待 C1"
+  ],
+  "十六-H": [
+    "未做",
+    "tests/simulated.test.ts，C1 未打包",
+    "G23 合成设备，实际硬件开关检查待做"
+  ],
+  "十六-补6": [
+    "通过",
+    "scripts/rules.py、status.json",
+    "原规则逐行映射，未覆盖项单列"
+  ],
+  "十七-1": [
+    "通过",
+    "问题清单_官网与授权.md、Ubuntu演练.md",
+    "按独立问题记录原因与证据"
+  ],
+  "十七-4": [
+    "通过",
+    "部署/上线清单.md",
+    "V1.1 仅准备，未触发用户部署"
+  ],
+  "十八-3": [
+    "未做",
+    "scripts/review.py",
+    "最终导出、重新克隆和交付后单独确认"
+  ],
+  "十八-4": [
+    "未做",
+    "本轮最终消息",
+    "交付时核对 10 行限制"
   ]
 }
