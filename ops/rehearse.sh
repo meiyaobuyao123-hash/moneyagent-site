@@ -26,11 +26,12 @@ chmod 644 "$CADDY_RULES"
 # 只为本次隔离容器准备可读的配置挂载。
 test "$(id -u)" = 0
 # git checkout 由 runner 持有，临时升级在隔离副本进行。
-git clone --no-local --quiet . "$work/tree"
+(umask 022; git clone --no-local --quiet . "$work/tree")
 cd "$work/tree"
 # 使用本次演练副本中的脚本和配置
 chmod 755 ops migrations
 chmod 644 ops/migrate.sh migrations/001.sql
+test "$(stat -c '%a' src/server.ts)" = 644
 openssl rand 32 > "$cfg/app/storage"
 openssl genpkey -algorithm ED25519 -out "$cfg/app/lease"
 openssl rand -hex 32 > "$cfg/pg/admin"

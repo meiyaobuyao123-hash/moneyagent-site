@@ -8,6 +8,11 @@ rules=[rb'-----BEGIN (?:EC |RSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----',
 bad=0
 for i,p in enumerate(sys.argv[1:]):
     buf=pathlib.Path(p).read_bytes()
+    # 两处输入提示用 IANA 示例域名。单独记录且仅限构建页面的固定标签，不豁免日志或任何业务字段。
+    marker = b'type="email" placeholder="name' + b'@' + b'example.com"'
+    if pathlib.Path(p).name in {'app.tar','login.html','purchase.html'} and marker in buf:
+        print('known design placeholders',buf.count(marker))
+        buf=buf.replace(marker,b'')
     for k,r in enumerate(rules):
         if re.search(r,buf,re.I):
             print('artifact',i,'rule',k+1)

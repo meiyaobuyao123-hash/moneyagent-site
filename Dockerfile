@@ -30,5 +30,8 @@ COPY --from=build /site/package.json ./
 COPY --from=build /site/src ./src
 COPY --from=build /site/profile /site/public.json ./
 COPY ops/notify.mjs ./notify.mjs
+# root 完成构建，应用只需要遍历公开源码目录和读取文件。秘密目录在运行时单独挂载。
+RUN chmod -R a+rX /site/src /site/dist && chmod a+r /site/package.json /site/profile /site/public.json /site/notify.mjs
 USER node
+RUN node --check src/server.ts && node --input-type=module -e "import './src/site.ts'; import './src/outbox.ts'"
 CMD ["node","src/server.ts"]
