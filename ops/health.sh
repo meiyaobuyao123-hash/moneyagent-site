@@ -26,8 +26,11 @@ find "$state/backups" -name '*.dump.age.sha256' -size +0c -mmin -1560 -print |gr
 [[ ! -f "$state/backup-failed" ]] || alert backup
 docker compose exec -T site node -e "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1))" >/dev/null 2>&1 || alert site
 for host in "$SITE_HOST" "$ADMIN_HOST"; do
- timeout 12 openssl s_client -connect 127.0.0.1:443 -servername "$host" </dev/null 2>/dev/null |
- openssl x509 -noout -checkend 1209600 -checkhost "$host" >/dev/null 2>&1 || alert tls
+ if ! cert=$(timeout 12 openssl s_client -connect 127.0.0.1:443 -servername "$host" </dev/null 2>/dev/null);then
+  alert tls;continue
+ fi
+ if ! openssl x509 -noout -checkend 1209600 <<<"$cert" >/dev/null 2>&1 ||
+    ! openssl x509 -noout -checkhost "$host" <<<"$cert" 2>/dev/null |grep -q 'does match certificate';then alert tls;fi
 done
 if status=$(docker compose exec -T postgres psql -XqAt -U postgres -d staging -v ON_ERROR_STOP=1 -c "select distinct case when why='付款通知校验失败' then 'pay' when why='邮件发送失败' then 'mail' else 'queue' end from attention where at>now()-interval '1 day' union select 'mail' where exists(select from mail where sent is null and attempts>0)");then
  for x in $status;do alert "$x";done

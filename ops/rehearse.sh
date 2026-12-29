@@ -14,13 +14,23 @@ sudo mount -t tmpfs -o "size=64m,uid=$(id -u),mode=0700" tmpfs "$state"
 mkdir -p "$cfg"/{app,edge,pg} "$state"/{backups,releases,caddy/data,caddy/config}
 work=$(mktemp -d "$RUNNER_TEMP/website.XXXXXXXX")
 export CADDY_RULES="$work/Caddyfile"
-sed -e '/admin off/a\  skip_install_trust' -e '/import \/run/i\  tls internal' ops/Caddyfile > "$CADDY_RULES"
+# 仅在 runner 内为两个 .test 域名生成临时测试证书。先验 7 天预警，再换 30 天。
+certificate(){
+ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days "$1" -subj /CN=site.test \
+   -addext 'subjectAltName=DNS:site.test,DNS:admin.test' -keyout "$cfg/edge/test.key" -out "$cfg/edge/test.crt" 2>/dev/null
+ chown 1000:1000 "$cfg/edge/test.key" "$cfg/edge/test.crt"
+}
+certificate 7
+sed -e '/admin off/a\  skip_install_trust' -e '/import \/run/i\  tls /run/guard/test.crt /run/guard/test.key' ops/Caddyfile > "$CADDY_RULES"
 chmod 644 "$CADDY_RULES"
 # 只为本次隔离容器准备可读的配置挂载。
+test "$(id -u)" = 0
+# git checkout 由 runner 持有，临时升级在隔离副本进行。
+git clone --no-local --quiet . "$work/tree"
+cd "$work/tree"
+# 使用本次演练副本中的脚本和配置
 chmod 755 ops migrations
 chmod 644 ops/migrate.sh migrations/001.sql
-test "$(id -u)" = 0
-git status --porcelain --untracked-files=no
 openssl rand 32 > "$cfg/app/storage"
 openssl genpkey -algorithm ED25519 -out "$cfg/app/lease"
 openssl rand -hex 32 > "$cfg/pg/admin"
@@ -86,9 +96,21 @@ grep -Fx 'devices|50' "$work/counts"
 echo 'backup and isolated restore OK'
 sudo systemctl restart docker
 check
+for i in {1..45};do
+ if docker compose exec -T site node -e "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1))" >/dev/null 2>&1;then break;fi
+ sleep 1
+done
 test "$(docker compose ps --status running -q | wc -l)" -eq 3
 echo 'docker daemon restart OK'
+rc=0;bash ops/health.sh > "$work/expiry" || rc=$?
+test "$rc" = 1
+grep -q '检查异常 tls' "$work/expiry"
+test "$(grep -c '演练不发信 tls' "$work/expiry")" = 1
+certificate 30
+docker compose restart caddy
+check
 bash ops/health.sh
+echo 'expiry alert and certificate replacement OK'
 dd if=/dev/zero of="$state/space-test" bs=1M count=53 status=none
 for n in 1 2;do
  rc=0;bash ops/health.sh > "$work/health$n" || rc=$?
