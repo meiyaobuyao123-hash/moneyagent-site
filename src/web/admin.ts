@@ -1,3 +1,4 @@
+import {beijing} from '../public-config.ts'
 import {all,api,el,marks,notice,docState} from './client.ts'
 import {remaining,ticks} from './grid.ts'
 docState()
@@ -15,7 +16,7 @@ const row=(base:HTMLElement,...values:(string|HTMLElement)[])=>{
  for(const v of values){if(typeof v==='string'){const s=document.createElement('span');s.textContent=v;line.append(s)}else line.append(v)}
  base.append(line)
 }
-const names:Record<string,string>={issue:'手动发放授权码',resend:'重新发送授权码',unbind:'代用户解绑',extend:'延长更新有效期',email:'修改邮箱',rotate:'更换授权码',refund:'退款',disable:'停用',restore:'恢复',features:'开关模块',publish:'发布',withdraw:'撤回版本',draft:'保存草稿'}
+const names:Record<string,string>={grant:'确认收款并发放授权',issue:'手动发放授权码',resend:'重新发送授权码',unbind:'代用户解绑',extend:'延长更新有效期',email:'修改邮箱',rotate:'更换授权码',refund:'退款',disable:'停用',restore:'恢复',features:'开关模块',publish:'发布',withdraw:'撤回版本',draft:'保存草稿'}
 function operation(action:string,ref?:string,extra:Record<string,any>={}){
  const dialog=document.createElement('dialog'),f=document.createElement('form')
  const h=document.createElement('h2');h.textContent=names[action];f.append(h)
@@ -90,7 +91,7 @@ function render(d:any){
    const b=button(q.label||'查看',()=>location.assign(q.label==='处理'?'/admin/orders':'/admin/audit'))
    b.className='bt mb'+(q.label==='处理'?'':' b2')
    const label=document.createElement('span'),title=document.createElement('b'),desc=document.createElement('span')
-   title.className='h4';title.style.fontSize='18px';title.textContent=q.why;desc.className='sub';desc.style.fontSize='16px';desc.textContent=q.info||q.at
+   title.className='h4';title.style.fontSize='18px';title.textContent=q.why;desc.className='sub';desc.style.fontSize='16px';desc.textContent=q.info||beijing(q.at)
    label.append(title,document.createElement('br'),desc);row(inbox,label,b)
   }
   if(!d.attention.length)row(inbox,'暂无待处理事项')
@@ -132,7 +133,7 @@ function render(d:any){
   const log=el('.ev');log.replaceChildren()
   for(const e of d.audit.filter((q:any)=>q.ref===l.id)){
    const li=document.createElement('li'),a=document.createElement('b'),b=document.createElement('span')
-   a.style.fontWeight='500';a.textContent=names[e.action]||e.action;b.textContent=e.at+'　'+(e.who||'后台')
+   a.style.fontWeight='500';a.textContent=names[e.action]||e.action;b.textContent=beijing(e.at)+'　'+(e.who||'后台')
    li.append(a,b);log.append(li)
   }
   const section=el('.dg>section')
@@ -179,9 +180,9 @@ function render(d:any){
  }
  if(page==='orders'){
   const lic=new URL(location.href).searchParams.get('lic')
-  for(const o of d.orders.filter((o:any)=>!lic||o.lic===lic))row(el('#extras'),o.created,({pending:'待付款',issued:'已发码',refunded:'已退款',expired:'已过期',review:'待人工处理',paid:'已付款'} as any)[o.state],'¥'+(o.amount/100).toFixed(2),o.state==='issued'?button('退款',()=>operation('refund',o.id)):'')
+  for(const o of d.orders.filter((o:any)=>!lic||o.lic===lic))row(el('#extras'),beijing(o.created)+' · '+o.id+' · '+(o.mail||'')+(o.renew?' 续费':''),({pending:'待付款',issued:'已发码',refunded:'已退款',expired:'已过期',review:'待人工处理',paid:'已付款'} as any)[o.state],'¥'+(o.amount/100).toFixed(2),o.channel==='manual'?(o.state==='pending'?button('确认收款并发放授权',()=>operation('grant',o.id)):''):o.state==='issued'?button('退款',()=>operation('refund',o.id)):'')
  }
- if(page==='audit')for(const a of d.audit)row(el('#extras'),a.at,names[a.action]||a.action,a.reason)
+ if(page==='audit')for(const a of d.audit)row(el('#extras'),beijing(a.at),names[a.action]||a.action,a.reason)
  if(page==='settings')row(el('#extras'),'闲置 30 分钟后自动退出',button('退出登录',async()=>{await api('logout',{});location.replace('/admin/adminlogin')}))
 }
 if(page==='adminlogin')login().catch(notice)

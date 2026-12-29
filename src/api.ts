@@ -41,20 +41,22 @@ export function api(s:Store){
  })
  for(const url of ['/api/init','/admin/api/init'])app.get(url,async(req,rep)=>{
   const token=req.cookies['__Host-xs']||id();rep.setCookie('__Host-xs',token,opts)
-  return {csrf:v.mac('csrf',token+(req.cookies['__Host-session']||'')),mock:cfg.channel.name==='mock',price:cfg.price,renewal:cfg.renewal}
+  return {csrf:v.mac('csrf',token+(req.cookies['__Host-session']||'')),manual:cfg.channel.name==='manual',mock:cfg.channel.name==='mock',price:cfg.price,renewal:cfg.renewal}
  })
  app.post('/api/orders',async(req,rep)=>{
   const b=req.body as any;check(b?.consent===true&&b?.chip==='apple','请检查芯片和协议。')
   const order=await s.transaction(c=>s.create(c,b.email))
   rep.setCookie('__Host-receipt',order.receipt,{...opts,maxAge:life})
-  return {amount:order.amount,expires:order.expires}
+  return cfg.channel.name==='manual'?{number:order.order,contact:cfg.contact,amount:order.amount}:{amount:order.amount,expires:order.expires}
  })
  const order=(cookie='')=>s.transaction(c=>s.receipt(c,cookie))
  app.get('/api/receipt',req=>order(req.cookies['__Host-receipt']))
  app.post('/api/pay/notify',async req=>{
   const {p,signature}=req.body as any
-  check(p&&signature)
-  await s.accept(p,signature)
+  try{check(p&&signature);await s.accept(p,signature)}catch(error){
+   await cfg.pool.query("insert into attention(ref,why) values(to_char(now() at time zone 'Asia/Shanghai','YYYY-MM-DD'),'付款通知校验失败') on conflict do nothing")
+   throw error
+  }
   return {ok:true}
  })
  app.post('/api/receipt/resend',req=>s.transaction(async c=>{

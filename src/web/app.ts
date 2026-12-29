@@ -1,3 +1,4 @@
+import {beijing} from '../public-config.ts'
 import {el,all,field,action,notice,api,copy,marks,docState} from './client.ts'
 import {remaining,timeLeft} from './grid.ts'
 import {home} from './home.ts'
@@ -33,7 +34,7 @@ if(page==='purchase'){
  }
  action('go',async()=>{
   if(/MicroMessenger/i.test(navigator.userAgent))return err('请在浏览器中打开。')
-  if(innerWidth<=640){
+  if(innerWidth<=640&&!el('[data-view=manual]')){
    err('请在电脑上打开付款')
    if(!el('#copy-link')){const b=document.createElement('button');b.className='bt b2';b.id='copy-link';b.textContent='复制链接';b.onclick=()=>copy(location.origin+'/purchase');el('[data-error]').after(b)}
    return
@@ -42,9 +43,16 @@ if(page==='purchase'){
   if(!renew&&(!mail.value.trim()||!mail.checkValidity())){mail.focus();return err('邮箱格式不正确。')}
   if(!box.checked){box.focus();return err('请先阅读并勾选协议。')}
   const cfg=await api('init')
-  if(!cfg.mock)return err('当前无法付款，请稍后再试。')
+  if(!cfg.mock&&!(cfg.manual&&el('[data-view=manual]')))return err('当前无法付款，请稍后再试。')
   const order=await api(renew?'renew':'orders',{email:renew?undefined:mail.value,lic:renew||undefined,chip:'apple',consent:true})
-  stop();show('isScan');field('payment',select('pays')==='0'?'支付宝':'微信支付')
+  stop()
+  if(cfg.manual){
+   sessionStorage.removeItem('renew')
+   field('number',order.number);field('contact',order.contact)
+   show('manual');el('[data-view=manual] h2').focus()
+   return
+  }
+  show('isScan');field('payment',select('pays')==='0'?'支付宝':'微信支付')
   all('[data-cfg=price]').forEach(n=>n.textContent='¥'+(order.amount/100).toFixed(2))
   el('.qr h2').textContent='模拟付款'
   el('[data-qr]').replaceChildren()
@@ -107,7 +115,7 @@ if(page==='licenses'){
    const card=tpl.cloneNode(true) as HTMLElement
    card.hidden=false;el('#empty').before(card)
    const masked='MA-••••-••••-••••-'+item.suffix
-   for(const [k,v] of Object.entries({code:masked,until:item.until||'永久',model:item.model||'未绑定',seen:item.seen||'—',version:item.version||'—',left:String(item.left),start:item.start}))field(k,v,card)
+   for(const [k,v] of Object.entries({code:masked,until:item.until||'永久',model:item.model||'未绑定',seen:beijing(item.seen)||'—',version:item.version||'—',left:String(item.left),start:item.start}))field(k,v,card)
    el('.l0',card).textContent=item.status!=='active'?'已停用':item.model?'使用中':'未激活'
    let shown=false
    action('eye',async n=>{const x=shown?masked:(await api('reveal',{lic:item.id})).code;field('code',x,card);shown=!shown;n.textContent=shown?'隐藏授权码':'显示授权码'},card)

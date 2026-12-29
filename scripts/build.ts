@@ -2,10 +2,12 @@ import {readFileSync as read,writeFileSync as save,existsSync,mkdirSync} from 'n
 import {load} from 'cheerio'
 import {build} from 'esbuild'
 import {gzipSync} from 'node:zlib'
-import {site,supplementary} from '../site.config.ts'
+import {productionSite} from '../src/public-config.ts'
+import {site as preview,supplementary} from '../site.config.ts'
 const prod=process.argv.includes('--production')||process.env.NODE_ENV==='production'
 const dir=prod?'dist-production':'dist'
-if(prod&&(!site.reviewed||!site.merchantReady||Object.values(site).some(x=>!x||/待定|主体名称|备案号|付款二维码|发布后填|下单后生成/.test(String(x)))))throw Error('尚有占位、未审核的说明或未接通的商户，禁止正式构建')
+const site=prod?productionSite(process.env):preview
+if(prod)supplementary.contact[1]=site.contact
 const source=(name:string)=>read('pages/'+name,'utf8')
 const common=source('common.css')
 function output(name:string,data:string){
@@ -39,7 +41,13 @@ for(const key of [...Object.keys(titles),...Object.keys(supplementary)]){
  }
  if(isAdmin&&key!==template)$('main').html('<h1>'+titles[key]+'</h1><div id="extras"></div>')
  $('[data-cfg]').each((_,e)=>{$(e).text(String(site[$(e).attr('data-cfg') as keyof typeof site]))})
- if(key==='purchase')$('[data-qr]').text(site.qr)
+ if(!site.filing)$('[data-cfg=filing]').remove()
+ if(key==='purchase'&&prod){
+  $('[data-option=pays]').closest('section').remove()
+  $('[data-view=isLate]').remove()
+  $('[data-act=go]').text('提交订单')
+  $('[data-view=isScan]').attr('data-view','manual').html('<div class="qr"><h2 tabindex="-1" class="h3">订单已提交</h2><p>请将订单号提供给客服，核实收款后会将授权发到你的邮箱。</p><p>订单号 <b data-field="number" style="overflow-wrap:anywhere"></b></p><p>联系客服 <b data-field="contact"></b></p><a class="bt b2" href="/licenses">查看我的授权</a></div>')
+ }else if(key==='purchase')$('[data-qr]').text(site.qr)
  if(key==='login')$('p.sm').filter((_,e)=>$(e).text().includes('60 秒')).each((_,e)=>{$(e).contents().first().replaceWith('<button data-act="resend" disabled style="background:none;border:none;padding:0;color:inherit">60 秒后可以重新发送。</button>')})
  const html=$.html().replace(/[\t ]+\n/g,'\n')
  const area=isAdmin?'admin/':''

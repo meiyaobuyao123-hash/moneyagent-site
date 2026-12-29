@@ -1,0 +1,28 @@
+{
+  admin off
+  http_port 8080
+  https_port 8443
+}
+{$SITE_HOST}, {$ADMIN_HOST} {
+  @backend host {$ADMIN_HOST}
+  handle @backend {
+    import /run/guard/access
+    reverse_proxy site:8080 {
+      header_up -Authorization
+      header_up X-Forwarded-For {remote_host}
+    }
+  }
+  header {
+    Strict-Transport-Security "max-age=31536000"
+    Referrer-Policy "no-referrer"
+    X-Frame-Options "DENY"
+    X-Content-Type-Options "nosniff"
+    -Server
+  }
+  handle {
+    reverse_proxy site:8080 {
+      header_up -Authorization
+      header_up X-Forwarded-For {remote_host}
+    }
+  }
+}

@@ -20,5 +20,6 @@ npm run typecheck
 npm run build
 npm test
 node scripts/keyboard.mjs
+node scripts/manual-ui.mjs
 node scripts/verify-ui.mjs
 node scripts/verify-failures.mjs

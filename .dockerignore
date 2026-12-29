@@ -9,3 +9,7 @@
 !scripts/
 scripts/*
 !scripts/build.ts
+
+!ops/
+ops/*
+!ops/notify.mjs

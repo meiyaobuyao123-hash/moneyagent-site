@@ -30,7 +30,8 @@ export function mock(v:ReturnType<typeof vault>,production:boolean){
   async refund(_order:string,_txn:string,_amount:number){return true}}
 }
 export const one=async(c:Tx,s:string,params:unknown[]=[])=>(await c.query(s,params)).rows[0]
-export type Config={behindCaddy?:boolean,releaseDir?:string,pool:pg.Pool,master:Buffer,key:KeyObject,kid:string,channel:Channel,price:number,renewal:number,prod:boolean,minimum:string,origin:string,adminOrigin:string}
+export const manual:Channel={name:'manual',merchant:'',verify:()=>false,async lookup(){return null},async refund(){return false}}
+export type Config={contact?:string,behindCaddy?:boolean,releaseDir?:string,pool:pg.Pool,master:Buffer,key:KeyObject,kid:string,channel:Channel,price:number,renewal:number,prod:boolean,minimum:string,origin:string,adminOrigin:string}
 export function store(cfg:Config){
  const v=vault(cfg.master),provider=cfg.channel
  if(cfg.prod&&provider.name==='mock')throw Error('正式环境禁止模拟支付')
@@ -71,7 +72,17 @@ export function store(cfg:Config){
    if(p.currency!=='CNY'||p.amount!==o.amount||o.channel!==p.channel)return review('金额、币种或渠道不符')
    if(o.txn===p.transaction)return 'duplicate'
    if(o.txn||o.state==='review'||await one(c,'select id from orders where txn=$1',[p.transaction]))return review('重复付款或待人工处理')
-   await c.query("update orders set state='paid',txn=$1,paid=now() where id=$2",[p.transaction,o.id])
+   return fulfill(c,o,p.transaction)
+  })
+ }
+ async function grant(c:Tx,order:string){
+  check(provider.name==='manual'&&uuid(order),'不能手动发放。',403)
+  const o=await one(c,"select * from orders where id=$1 and channel='manual' and state='pending' and txn is null for update",[order])
+  check(o,'订单已处理或不存在。',409)
+  return fulfill(c,o,'operator-'+order)
+ }
+ async function fulfill(c:Tx,o:pg.QueryResultRow,txn:string){
+   await c.query("update orders set state='paid',txn=$1,paid=now() where id=$2",[txn,o.id])
    const to=v.open('email',o.email)
    let lic,until,prev=null
    if(o.renew){
@@ -82,7 +93,6 @@ export function store(cfg:Config){
    }else ({lic,until}=await provision(c,to,{order:o.id,price:'¥'+(o.amount/100).toFixed(2)}))
    await c.query("update orders set state='issued',lic=$2,prev_day=$3,new_day=$4 where id=$1",[o.id,lic,prev,until])
    return 'issued'
-  })
  }
  async function receipt(c:Tx,cookie:string){
   const o=await one(c,"select o.*,l.sealed,l.until_day,l.email_hash as owner from orders o left join licenses l on o.lic=l.id where receipt=$1 and coalesce(paid,o.created)>now()-interval '24 hours'",[v.mac('receipt',cookie)])
@@ -90,8 +100,8 @@ export function store(cfg:Config){
   return {id:o.id,mail:v.open('email',o.email).replace(/^(.).*@/,'$1***@'),state:o.state,expires:o.created.getTime()+900000,amount:o.amount,until:o.until_day,code:o.state==='issued'&&o.owner===o.email_hash?display(v.open('license/'+o.lic,o.sealed)):null}
  }
  async function poll(){
-  await cfg.pool.query("update orders set state='expired' where state='pending' and created<=now()-interval '15 minutes'")
-  for(const {id} of (await cfg.pool.query("select id from orders where state in ('pending','expired') and created>now()-interval '24 hours'")).rows){
+  await cfg.pool.query("update orders set state='expired' where channel<>'manual' and state='pending' and created<=now()-interval '15 minutes'")
+  for(const {id} of (await cfg.pool.query("select id from orders where channel<>'manual' and state in ('pending','expired') and created>now()-interval '24 hours'")).rows){
    try{const r=await provider.lookup(id);if(r)await accept(r.p,r.signature)}
    catch{await cfg.pool.query("insert into attention(ref,why) values($1,'主动查询失败') on conflict do nothing",[id])}
   }
@@ -166,6 +176,6 @@ export function store(cfg:Config){
   check(result,'授权码或设备验证失败',403)
   return result
  }
- return {cfg,v,migrate,transaction,provision,create,accept,poll,refund,receipt,mail,emailId,unbind,license}
+ return {cfg,v,migrate,transaction,provision,create,grant,accept,poll,refund,receipt,mail,emailId,unbind,license}
 }
 export type Store=ReturnType<typeof store>

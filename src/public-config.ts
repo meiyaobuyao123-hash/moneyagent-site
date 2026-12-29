@@ -1,0 +1,23 @@
+// 此处只处理能公开展示的值。任何商户凭据或邮件配置均不得传给构建器。
+export function price(raw:string|undefined){
+ if(!raw||!/^[1-9]\d{0,8}$/.test(raw))throw Error('禁止正式构建，请按分填写正整数价格')
+ return Number(raw)
+}
+export function productionSite(env:NodeJS.ProcessEnv){
+ const required=(name:string)=>{
+  const value=env[name]?.trim()
+  if(!value||value.length>160||/[<>\r\n]|待定|占位|主体名称|发布后填|下单后生成|未配置|付款二维码|备案号|TODO|example\.com/i.test(value))throw Error('禁止正式构建，请核对 '+name)
+  return value
+ }
+ if(env.COPY_APPROVED!=='yes'||env.MERCHANT_ID?.trim())throw Error('禁止正式构建，需审定文案。尚未接入真实支付时不能配置商户号。')
+ const version=required('RELEASE_VERSION'),hash=required('RELEASE_SHA256'),date=required('RELEASE_DATE')
+ if(!/^\d+\.\d+\.\d+$/.test(version)||!/^[a-f0-9]{64}$/.test(hash)||!/^\d{4}-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)throw Error('禁止正式构建，请核对版本、日期和摘要')
+ const money=(name:string)=>'¥'+(price(env[name])/100).toFixed(2)
+ return {priceFen:env.PRICE_FEN,renewalFen:env.RENEWAL_FEN,price:money('PRICE_FEN'),renewal:money('RENEWAL_FEN'),company:required('COMPANY'),contact:required('CONTACT'),
+  filing:env.FILING?.trim()?required('FILING'):'',order:'—',date,hash,size:required('RELEASE_SIZE'),os:required('RELEASE_OS'),
+  version,qr:'',reviewed:true,merchantReady:false}
+}
+export function beijing(iso:string){
+ if(!iso||!/(Z|[+-]\d\d:\d\d)$/.test(iso)||!Number.isFinite(Date.parse(iso)))return iso
+ return new Date(Date.parse(iso)+28800000).toISOString().slice(0,19).replace('T',' ')
+}

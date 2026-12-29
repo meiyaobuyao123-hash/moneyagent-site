@@ -2,7 +2,8 @@ import {createPrivateKey} from 'node:crypto'
 import {readFileSync,lstatSync} from 'node:fs'
 import pg from 'pg'
 import {vault} from './core.ts'
-import {mock,store} from './store.ts'
+import {price} from './public-config.ts'
+import {mock,manual,store} from './store.ts'
 import {diagnostic} from './diagnostic.ts'
 import {siteApp} from './site.ts'
 import {sender} from './outbox.ts'
@@ -21,15 +22,20 @@ function originFor(key:string){
  return origin
 }
 async function main(){
- if(env.MODE!=='staging'||env.NODE_ENV==='production'||env.PRODUCTION)throw Error('此版本只运行预发布环境')
+ const prod=env.MODE==='production'&&env.NODE_ENV==='production'
+ if(!prod&&(env.MODE!=='staging'||env.NODE_ENV!=='staging'||env.PRODUCTION))throw Error('环境不一致')
+ if(prod&&env.DELIVERY!=='live')throw Error('正式邮件服务必须配置')
+ if((env.MODE!==readFileSync('profile','utf8').trim()))throw Error('构建与运行环境不符')
+ const visible=prod?JSON.parse(readFileSync('public.json','utf8')):null
+ if(prod&&(!visible?.reviewed||!visible.contact||env.MERCHANT_ID))throw Error('正式配置无效')
  const origin=originFor('SITE_ORIGIN'),adminOrigin=originFor('ADMIN_ORIGIN')
  if(origin===adminOrigin)throw Error('后台需独立地址')
  const master=read('storage'),key=createPrivateKey(read('lease'))
  if(master.length!==32||key.asymmetricKeyType!=='ed25519')throw Error('请检查预发布配置')
  const pool=new pg.Pool({host:'postgres',database:'staging',user:'staging',password:read('database').toString().trim(),connectionTimeoutMillis:5000})
- const s=store({pool,master,key,behindCaddy:env.EDGE==='caddy',kid:'staging',channel:mock(vault(master),false),price:100,renewal:100,prod:false,origin,adminOrigin,minimum:'0.0.0',releaseDir:'/releases'})
- const mail=env.DELIVERY==='restricted'?JSON.parse(read('smtp').toString()):null
- const send=mail?sender(origin,mail):null
+ const s=store({pool,master,key,behindCaddy:env.EDGE==='caddy',kid:prod?'production':'staging',channel:prod?manual:mock(vault(master),false),price:prod?price(visible.priceFen):100,renewal:prod?price(visible.renewalFen):100,prod,contact:visible?.contact,origin,adminOrigin,minimum:'0.0.0',releaseDir:'/releases'})
+ const mail=prod||env.DELIVERY==='restricted'?JSON.parse(read('smtp').toString()):null
+ const send=mail?sender(origin,mail,prod):null
  if(process.argv[2]==='setup'){
   if(!mail||!send)throw Error('需要测试收件人')
   const t=await setupToken(s)

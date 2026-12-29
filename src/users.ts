@@ -89,7 +89,7 @@ export function users(app:FastifyInstance,s:Store){
     check(b.consent===true&&b.chip==='apple')
     const o=await s.create(c,v.open('email',l.email),l.id)
     rep.setCookie('__Host-receipt',o.receipt,{path:'/',httpOnly:true,secure:true,sameSite:'lax',maxAge:86400})
-    return {amount:o.amount,expires:o.expires}
+    return cfg.channel.name==='manual'?{number:o.order,contact:cfg.contact,amount:o.amount}:{amount:o.amount,expires:o.expires}
    }
    await s.unbind(c,l,true);return {ok:true}
   }))
@@ -127,9 +127,9 @@ export function users(app:FastifyInstance,s:Store){
   const items=await rows(c)
   const stats=await one(c,"select count(*) filter(where created>=date_trunc('day',now(),'Asia/Shanghai')) sold, count(*) filter(where model is not null) bound,count(*) filter(where model is null) unbound,count(*) filter(where seen>=date_trunc('day',now(),'Asia/Shanghai')) checked from licenses l left join devices d on d.lic=l.id and d.unbound is null")
   return {items,versions:await get("select version,count(*) n from devices where unbound is null group by version order by n desc"),stats:Object.values(stats),total:items.length,
-   daily:await get("select to_char(day,'MM-DD') as day, (select count(*) from orders where paid>=day and paid<day+interval '1 day') n from generate_series(date_trunc('day',now(),'Asia/Shanghai')-interval '29 days',date_trunc('day',now(),'Asia/Shanghai'),interval '1 day') day"),
+   daily:await get("select to_char(day at time zone 'Asia/Shanghai','MM-DD') as day, (select count(*) from orders where paid>=day and paid<day+interval '1 day') n from generate_series(date_trunc('day',now(),'Asia/Shanghai')-interval '29 days',date_trunc('day',now(),'Asia/Shanghai'),interval '1 day') day"),
    attention:await get("select why,at from attention union all select '旧电脑解绑后超过 24 小时没有核对',unbound from devices where seen<=unbound and unbound<now()-interval '24 hours' order by at desc limit 40"),
-   orders:await get('select id,state,amount,created,lic from orders order by created desc limit 200'),
+   orders:(await get('select id,state,amount,created,lic,channel,renew,email from orders order by created desc limit 200')).map(({email,...o})=>({...o,mail:mask(v.open('email',email))})),
    audit:await get('select action,ref,reason,at from audit order by id desc limit 200'),
    releases:await get("select version,scope,issued,security,approved,notes,(select count(*) from devices d where d.version=r.version and d.unbound is null)||' 台' installs from releases r order by issued desc,string_to_array(version,'.')::int[] desc")}
  }))
@@ -139,7 +139,9 @@ export function users(app:FastifyInstance,s:Store){
   check(safeReason(b.reason),'请填写不含敏感内容的原因。')
   await second(c,await one(c,'select * from admins where id=1 for update'),b.pin)
   let ref=b.id,ok=true
-  if(b.action==='issue'){
+  if(b.action==='grant'){
+   await s.grant(c,ref)
+  }else if(b.action==='issue'){
    const to=email(b.email)
    check(b.amount==null||Number.isSafeInteger(b.amount)&&b.amount>=0&&b.amount<2147483647)
    const order=randomUUID()

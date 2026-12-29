@@ -78,7 +78,7 @@ tip = git('rev-parse','HEAD').strip().decode()
 root = Path('.build').resolve()
 root.mkdir(exist_ok=True)
 original = tree()
-archive = root / ('MoneyAgent官网_V1.2_W_'+tip[:10]+'.zip')
+archive = root / ('MoneyAgent官网_补验收_V1.1_20261229_'+tip[:10]+'.zip')
 with tempfile.TemporaryDirectory(dir=root) as tmp:
     ref = Path(tmp)
     repo = ref/'review'
@@ -97,9 +97,9 @@ with tempfile.TemporaryDirectory(dir=root) as tmp:
         raise ValueError('源码树不同')
     bundle = ref/'moneyagent-site.bundle'
     git('bundle','create',str(bundle),'main',cwd=repo)
-    files = {p:b for p,b in original.items() if p.startswith('docs/reports/')}
+    files = {p:b for p,b in original.items() if p.startswith('docs/reports/') and not p.endswith('-diff.png')}
     files['moneyagent-site.bundle'] = bundle.read_bytes()
-    files['说明.md'] = ('# MoneyAgent 官网开工包 V1.2 的复查材料\n\n来源为私有仓库 moneyagent-site 的 '+tip+'。\n\n请先看 docs/reports/官网与授权总结.md。使用 git clone moneyagent-site.bundle 解出源码。为去掉提交人邮箱，只包含单次快照提交，源码树与原提交相同，历史保留在私有仓库。npm 锁文件按原样保留。设计原件仍在用户的 V1.2 包中。\n').encode()
+    files['说明.md'] = ('# MoneyAgent 官网开工包 V1.2 的复查材料\n\n来源为私有仓库 moneyagent-site 的 '+tip+'。\n\n请先看 docs/reports/官网与授权总结.md。使用 git clone moneyagent-site.bundle 解出源码。为去掉提交人邮箱，只包含单次快照提交，源码树与原提交相同，历史保留在私有仓库。npm 锁文件按原样保留。设计原件仍在用户的 V1.2 包中。逐像素差图在 bundle 内。\n').encode()
     files['SHA256SUMS'] = ''.join(fingerprint(b)+'  '+f+'\n' for f,b in files.items()).encode()
     with zipfile.ZipFile(archive,'x',compression=zipfile.ZIP_DEFLATED) as z:
         for path,data in files.items():

@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import a from 'node:assert/strict'
 import {setup} from './db.ts'
+import {manual,store} from '../src/store.ts'
 import {api} from '../src/api.ts'
 import {setupToken,totp,base32} from '../src/users.ts'
 import {deliver} from '../src/mail.ts'
@@ -72,4 +73,37 @@ test('激活失败五次限流，设备信息限制，非法签名不生成通�
  for(let i=0;i<5;i++)await a.rejects(c.act('bad'),/验证失败/)
  await a.rejects(c.act('bad'),/15 分钟/);a.equal(await count('devices'),0)
  await a.rejects(s.license('/api/activate',c.request('/api/activate','bad'),'different-source'),/15 分钟/)
+})
+
+test('未配置商户，按原订单发放、二次验证、重复处理和续费',async t=>{
+ const z=await setup(),s=store({...z.s.cfg,contact:'值班客服',prod:true,channel:manual}),app=api(s)
+ t.after(async()=>{await app.close();await z.done()})
+ const user=visitor(app),admin=visitor(app,true)
+ const order=await user('orders',{email:z.to,chip:'apple',consent:true})
+ a.equal(order.code,200);a.equal(order.body.contact,'值班客服');a.equal((await user('receipt')).body.id,order.body.number)
+ a.equal((await user('simulate',{})).code,404)
+ a.equal((await user('pay/notify',{p:{order:order.body.number},signature:id()})).code,403)
+ const token=await setupToken(s)
+ await admin('setup',{token})
+ const seed=Buffer.from(s.v.open('otp',(await z.pool.query('select seed from admins')).rows[0].seed),'base64url')
+ const pin=()=>totp(seed,Math.floor(Date.now()/30000))
+ a.equal((await admin('setup',{token,password:id(),pin:pin()})).code,200)
+ await z.pool.query("update orders set created=now()-interval '1 hour'")
+ await s.poll()
+ const o=(await admin('dashboard')).body.orders[0]
+ a.equal(o.id,order.body.number);a.equal(o.state,'pending');a.equal(o.channel,'manual')
+ const action={action:'grant',id:o.id,reason:'核对原单',email:'wrong'}
+ a.equal((await admin('action',action)).code,403)
+ await z.pool.query('update admins set last_step=null')
+ a.equal((await admin('action',{...action,pin:pin()})).code,200)
+ await z.pool.query('update admins set last_step=null')
+ a.equal((await admin('action',{...action,pin:pin()})).code,409)
+ a.equal(await z.count('orders'),1);a.equal(await z.count('audit'),1)
+ a.equal(await z.count('licenses'),1);a.equal(await z.count('mail'),1)
+ a.equal((await user('receipt')).body.state,'issued')
+ const lic=(await z.pool.query('select lic from orders')).rows[0].lic
+ const renew=await s.transaction(c=>s.create(c,z.to,lic))
+ const pair=await Promise.allSettled([1,2].map(()=>s.transaction(c=>s.grant(c,renew.order))))
+ a.equal(pair.filter(x=>x.status==='fulfilled').length,1)
+ a.equal(await z.count('licenses'),1);a.equal(await z.count('mail'),2)
 })
