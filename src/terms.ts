@@ -25,11 +25,11 @@ export function anniversary(ms:number){
  return +d-28800000
 }
 export const endTime=(start:number,days:number)=>days===rules.year?anniversary(start):start+days*DAY
-export function periods(start:number,orders:{paid:Date,days:number,id:string}[]){
+export function periods(start:number,orders:{paid:Date,days:number,id:string,remaining_ms?:string|null}[]){
  let end=start
  return orders.map(o=>{
   const from=Math.max(end,+o.paid)
-  end=endTime(from,o.days)
+  end=o.remaining_ms?from+Number(o.remaining_ms):endTime(from,o.days)
   return {id:o.id,from,end}
  })
 }

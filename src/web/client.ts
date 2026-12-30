@@ -25,8 +25,13 @@ export async function api(path:string,form?:object){
  }
  try{
   const csrf=form?(await read(await fetch(prefix+'init',{cache:'no-store'}))).csrf:''
-  const r=await fetch(prefix+path,form?{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':csrf},body:JSON.stringify(form)}:{cache:'no-store'})
-  return await read(r)
+  const h:Record<string,string>={}
+  const current=sessionStorage.getItem('checkout-number')
+  if(current&&['receipt','simulate'].includes(path))h['X-Order-Id']=current
+  const r=await fetch(prefix+path,form?{method:'POST',headers:{...h,'Content-Type':'application/json','X-CSRF':csrf},body:JSON.stringify(form)}:{cache:'no-store',headers:h})
+  const out=await read(r)
+  if(path==='orders'&&out.number)sessionStorage.setItem('checkout-number',out.number)
+  return out
  }catch(e){if(e instanceof TypeError||e instanceof SyntaxError)throw Error('无法连接服务，请检查网络后重试。');throw e}
 }
 export function copy(t:string){return navigator.clipboard.writeText(t).then(()=>notice('已复制'),()=>notice('复制失败，请手动选择并复制。'))}

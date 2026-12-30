@@ -78,7 +78,7 @@ export function store(cfg:Config){
  }
  async function recalc(c:Tx,lic:string){
   const l=await one(c,'select * from licenses where id=$1 for update',[lic])
-  const rows=(await c.query("select id,days,paid from orders where lic=$1 and state='issued' order by paid,created,id",[lic])).rows
+  const rows=(await c.query("select id,days,paid,remaining_ms from orders where lic=$1 and state='issued' order by paid,created,id",[lic])).rows
   if(!rows.length||l.perpetual)return
   const spans=l.activated?periods(+l.activated,rows as any):[]
   for(const item of spans)await c.query('update orders set starts=$2,ends=$3 where id=$1',[item.id,new Date(item.from),new Date(item.end)])
@@ -174,14 +174,20 @@ export function store(cfg:Config){
   await c.query("insert into attention(ref,why) values($1,'申请退款') on conflict do nothing",[o.id])
   return {amount}
  }
- async function refund(c:Tx,order:string){
+ async function refund(c:Tx,order:string,confirmation?:{amount:number;refundRef:string}){
   const o=await one(c,"select * from orders where id=$1 and state='issued' and refund_request is not null for update",[order])
   check(o&&o.channel===provider.name,'订单不可退款')
   const l=await one(c,'select * from licenses where id=$1 for update',[o.lic])
   const amount=refundable(o,o.starts?+o.starts:null,+o.refund_request)
   check(amount>0,'已超出退款范围。')
   let ok=false
-  try{ok=await provider.refund(order,o.txn,amount)}catch{}
+  if(provider.name==='manual'){
+   check(confirmation?.amount===amount&&typeof confirmation.refundRef==='string'&&/^[a-zA-Z0-9_-]{6,100}$/.test(confirmation.refundRef),'核对渠道退款流水号和退款金额，未完成退款不得核销。')
+   const proof=v.mac('refund-reference',confirmation.refundRef)
+   check(!await one(c,'select 1 from orders where refund_proof=$1',[proof]),'该笔退款已核销。',409)
+   await c.query('update orders set refund_proof=$1 where id=$2',[proof,order])
+   ok=true
+  }else try{ok=await provider.refund(order,o.txn,amount)}catch{}
   if(!ok){await c.query("insert into attention values($1,'退款失败',now()) on conflict do nothing",[order]);return false}
   await c.query("update orders set state='refunded',refunded_amount=$2 where id=$1",[order,amount])
   if(o.renew)await recalc(c,l.id)
@@ -224,7 +230,7 @@ export function store(cfg:Config){
     }
     if(d&&d.pub!==pub){
      const n=await one(c,"select count(*) n from changes where lic=$1 and action='rotate' and at>now()-interval '30 days'",[l.id])
-     if(+n.n>=3){await c.query("insert into attention(ref,why) values($1,'重复换钥匙') on conflict do nothing",[l.id]);return null}
+     if(+n.n>=3){await c.query("insert into attention(ref,why) values($1,'重复换钥匙') on conflict do nothing",[l.id])}
      await c.query("insert into changes(lic,action) values($1,'rotate')",[l.id])
     }
     await c.query('insert into devices(lic,dev,pub,model,version,os) values($1,$2,$3,$4,$5,$6) on conflict(lic,dev) do update set pub=excluded.pub,model=excluded.model,version=excluded.version,os=excluded.os,seen=now()',[l.id,b.dev,pub,b.model,b.version,b.os])

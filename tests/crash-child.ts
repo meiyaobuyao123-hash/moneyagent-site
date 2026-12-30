@@ -13,7 +13,7 @@ process.once('message',async (m:any)=>{
   const exec=client.query.bind(client)
   client.query=async (sql:string,...args:any[])=>{
    const row=await exec(sql,...args)
-   if(sql.startsWith(m.point))process.exit(72)
+   if(sql.startsWith(m.point)){if(m.cutPower)process.kill(process.pid,'SIGKILL');process.exit(72)}
    return row
   }
  })

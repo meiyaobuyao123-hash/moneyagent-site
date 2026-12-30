@@ -81,6 +81,12 @@ test('后台首次设置、动态码和会话独立、审计禁止修改',async 
  await pool.query('update admins set last_step=null')
  a.equal((await admin('action',{...b,pin:totp(seed,Math.floor(Date.now()/30000))})).code,200)
  a.equal(await count('audit'),1);a.equal(await count('licenses'),1)
+ const prior=(await pool.query("update licenses set status='disabled',activated=now()-interval '1 day',expires_at=now()+interval '7 days' returning id")).rows[0].id
+ const grant=async()=>{await pool.query('update admins set last_step=null');return admin('action',{...b,replaces:prior,pin:totp(seed,Math.floor(Date.now()/30000))})}
+ a.equal((await grant()).code,200)
+ a.equal((await grant()).code,409)
+ const delta=(await pool.query("select remaining_ms from orders where replaced=$1",[prior])).rows[0].remaining_ms
+ a.ok(+delta<=7*86400000&&+delta>7*86400000-10000)
  for(const q of ['delete from audit','truncate audit',"update audit set reason='a'"])await a.rejects(pool.query(q))
  await pool.query("update sessions set expires=now()-interval '1 second'")
  a.equal((await admin('dashboard')).code,401)
@@ -123,5 +129,11 @@ test('未配置商户，按原订单发放、二次验证、重复处理和续�
  const renew=await s.transaction(c=>s.create(c,{kind:'year',days:365},lic))
  const pair=await Promise.allSettled([1,2].map(()=>s.transaction(c=>s.grant(c,renew.order,{...action,txn:id()}))))
  a.equal(pair.filter(x=>x.status==='fulfilled').length,1)
+ const txn=(await z.pool.query('select txn from orders where id=$1',[renew.order])).rows[0].txn
+ const {amount}=await s.transaction(c=>s.requestRefund(c,{txn,order:renew.order}))
+ const confirm=async(n:number)=>{await z.pool.query('update admins set last_step=null');return admin('action',{action:'refund',id:renew.order,reason:'渠道退款核对',refundRef:id(),amount:n,pin:pin()})}
+ a.equal((await confirm(amount-1)).code,400)
+ a.equal((await confirm(amount)).body.ok,true)
+ a.equal((await z.pool.query('select state from orders where id=$1',[renew.order])).rows[0].state,'refunded')
  a.equal(await z.count('licenses'),1);a.equal(await z.count('mail'),0)
 })

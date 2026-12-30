@@ -61,7 +61,7 @@ test('并发激活、随机数、换钥匙、停用和重新绑定',async t=>{
  a.equal(unpack(answer.data,answer.sig,pair.publicKey).status,'active')
  await a.rejects(s.license(check,r,'test'))
  for(let i=0;i<3;i++){const next=client(active.dev);await next.act(code);await a.rejects(s.license(check,active.request(check,lic),'test'));active=next}
- await a.rejects(client(active.dev).act(code));a.equal(await count('attention'),1)
+ await client(active.dev).act(code);a.equal(await count('attention'),1)
  await a.rejects(pool.query("update devices set dev='another'"))
  await a.rejects(pool.query('delete from devices'))
  a.equal(await count('devices'),1)
@@ -80,4 +80,24 @@ test('Fastify 站点保护、请求令牌和模拟付款',async t=>{
  a.equal(paid.statusCode,200)
  a.equal((await app.inject({url:'/api/receipt',headers,cookies:{...cookies,'__Host-receipt':id()}})).statusCode,401)
  a.equal((await app.inject({url:'/api/receipt',headers:{host:'localhost'}})).statusCode,401)
+})
+test('同一浏览器每个标签匹配自己的付款单，不串码',async t=>{
+ const {s,done}=await setup();const app=api(s);t.after(async()=>{await app.close();await done()})
+ const init=await app.inject({url:'/api/init',headers:{host:'localhost'}})
+ const headers={host:'localhost','x-csrf':init.json().csrf,origin:'https://localhost'}
+ const cookies:Record<string,string>={'__Host-xs':init.cookies[0].value}
+ const numbers=[]
+ for(let n=0;n<2;n++){
+  const payload={chip:'apple',consent:true,mode:'buy',...s.terms({kind:'year',days:365})}
+  const res=await app.inject({url:'/api/orders',method:'POST',payload,headers,cookies})
+  for(const x of res.cookies)cookies[x.name]=x.value
+  numbers.push(res.json().number)
+ }
+ a.notEqual(numbers[0],numbers[1])
+ for(const num of numbers){
+  const res=await app.inject({url:'/api/receipt',headers:{...headers,'x-order-id':num},cookies})
+  a.equal(res.json().id,num)
+ }
+ const wrong=await app.inject({url:'/api/receipt',headers:{...headers,'x-order-id':'bad'},cookies})
+ a.equal(wrong.statusCode,401)
 })

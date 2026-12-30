@@ -59,3 +59,12 @@ END $$;
 CREATE OR REPLACE TRIGGER freeze_device BEFORE UPDATE ON devices FOR EACH ROW EXECUTE FUNCTION immutable_binding();
 CREATE OR REPLACE TRIGGER retain_device BEFORE DELETE OR TRUNCATE ON devices FOR EACH STATEMENT EXECUTE FUNCTION forbid_change();
 ALTER TABLE releases ADD COLUMN IF NOT EXISTS changed timestamptz DEFAULT now();
+
+-- 补发只继承剩余毫秒数。原订单和原设备的绑定不变。
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS replaced uuid UNIQUE REFERENCES licenses;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS remaining_ms bigint CHECK (remaining_ms>0);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS refund_proof text UNIQUE;
+ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_days_check;
+ALTER TABLE orders ADD CONSTRAINT orders_days_check CHECK (
+ (replaced IS NULL AND remaining_ms IS NULL AND (days IN (3,7,365) OR days BETWEEN 8 AND 359))
+ OR (replaced IS NOT NULL AND remaining_ms IS NOT NULL AND days>0 AND amount=0 AND channel='manual'));

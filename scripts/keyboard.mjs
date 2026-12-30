@@ -55,6 +55,7 @@ try{
  await page.keyboard.type(pin)
  await tab('[data-act=save]');await page.keyboard.press('Enter')
  await page.waitForSelector('[data-view=c]:not([hidden])')
+ await page.goto('https://localhost/purchase');await page.waitForSelector('[data-option=plans].on');await page.waitForLoadState('networkidle');assert.equal(new URL(page.url()).pathname,'/purchase')
  assert.deepEqual(errors,[])
  console.log('PASS keyboard purchase, activation code, account')
 }finally{await browser.close();await app.close();await done()}

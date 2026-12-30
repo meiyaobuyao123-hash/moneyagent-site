@@ -22,6 +22,11 @@ function operation(action:string,ref?:string,extra:Record<string,any>={}){
  const h=document.createElement('h2');h.textContent=names[action];f.append(h)
  if(['issue','email'].includes(action))input(f,'邮箱','email','email')
  if(action==='issue')input(f,'收款金额（分，可空）','amount','number',false).min='0'
+ if(action==='issue')input(f,'补发时填写已停用的原授权编号，按剩余时长发放','replaces','text',false)
+ if(action==='refund'&&extra.manual){
+  input(f,'已向用户退款的渠道流水号','refundRef')
+  input(f,'已退款金额（分）。此处仅核销，不发送付款请求。','amount','number')
+ }
  if(action==='features')for(const k of ['binance','cn_stock','futu'])input(f,k,k,'checkbox',false).checked=extra.features.includes(k)
  if(action==='grant'){
   input(f,'收款渠道（alipay 或 wechat）','method')
@@ -184,7 +189,7 @@ function render(d:any){
  }
  if(page==='orders'){
   const lic=new URL(location.href).searchParams.get('lic')
-  for(const o of d.orders.filter((o:any)=>!lic||o.lic===lic))row(el('#extras'),beijing(o.created)+' · '+o.id+' · '+(o.txn||'')+(o.renew?' 续费':''),({pending:'待付款',issued:'已发码',refunded:'已退款',expired:'已过期',review:'待人工处理',paid:'已付款'} as any)[o.state],'¥'+(o.amount/100).toFixed(2),o.channel==='manual'?(o.state==='pending'?button('确认收款并发放授权',()=>operation('grant',o.id)):''):o.state==='issued'&&o.refund_request?button('退款',()=>operation('refund',o.id)):'')
+  for(const o of d.orders.filter((o:any)=>!lic||o.lic===lic))row(el('#extras'),beijing(o.created)+' · '+o.id+' · '+(o.txn||'')+(o.renew?' 续费':''),({pending:'待付款',issued:'已发码',refunded:'已退款',expired:'已过期',review:'待人工处理',paid:'已付款'} as any)[o.state],'¥'+(o.amount/100).toFixed(2),o.channel==='manual'&&o.state==='pending'?button('确认收款并发放授权',()=>operation('grant',o.id)):o.state==='issued'&&o.refund_request?button(o.channel==='manual'?'核销已退款':'退款',()=>operation('refund',o.id,{manual:o.channel==='manual'})):'')
  }
  if(page==='audit')for(const a of d.audit)row(el('#extras'),beijing(a.at),names[a.action]||a.action,a.reason)
  if(page==='settings')row(el('#extras'),'闲置 30 分钟后自动退出',button('退出登录',async()=>{await api('logout',{});location.replace('/admin/adminlogin')}))

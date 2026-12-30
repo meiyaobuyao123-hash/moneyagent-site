@@ -30,7 +30,7 @@ async function purchase(){
    const j=Number(b.dataset.index),d=[3,7,valid?Number(custom.value):30,365][j]
    b.hidden=!conf.plans.includes(['short','short','custom','year'][j])
    const cost=priceFor(d,conf.price)/100
-   field('p.price',String(cost),b);field('p.per',(j===2?d+' 天，':'')+'日均 '+(cost/d).toFixed(2)+' 元',b)
+   field('p.price',String(cost),b);field('p.per',j===2?d+' 天，日均 '+(cost/d).toFixed(2):'日均 '+(cost/d).toFixed(2)+' 元',b)
   }
   field('err','')
   if(!valid){field('tip','请输入 8 至 359 之间的天数。短期使用可选择 3 天或 7 天，360 天起按一年计价。');return}
@@ -40,7 +40,15 @@ async function purchase(){
   field('payText',conf.manual?'提交订单':'支付 '+amount+' 元');field('payName',pay?'微信支付':'支付宝')
   field('start',mode==='renew'?'原有效期后顺延':'首次激活时');field('cardL',mode==='renew'?'续费':'新购')
   const q=await api('quote',{kind,days:n})
-  if(mark===token&&q.amount===amount*100)quote=q
+  if(mark!==token)return
+  if(q.amount===Math.round(amount*100))quote=q
+  else{
+   const updated=await api('init')
+   if(mark!==token)return
+   box.checked=false
+   if(updated.price!==conf.price){conf.price=updated.price;await draw()}
+   field('err','价格已变，请重新核对并勾选协议。')
+  }
  }
  for(const group of ['plans','macs','pays'])all('[data-option='+group+']').forEach(n=>n.onclick=()=>{
   const j=Number(n.dataset.index);if(group==='plans')i=j;else if(group==='macs')mac=j;else pay=j
@@ -64,14 +72,14 @@ async function purchase(){
  action('go',async()=>{
   if(!box.checked||mac!==0||!quote){field('err',mac?'MoneyAgent 暂不支持 Intel 芯片，请勿购买。':'请核对时长，阅读并勾选协议。');return}
   try{receipt=await api('orders',{mode,chip:'apple',consent:true,kind:quote.kind,days:quote.days,quote:quote.quote,...mode==='renew'?{code:rc.value}:{}})}
-  catch(e){await draw();throw e}
+  catch(e){box.checked=false;await draw();throw e}
   step='isScan';await draw();await watch()
  })
  action('paid',async()=>{if(conf.mock)await api('simulate',{});await watch()})
  action('back',()=>{step='isForm';return draw()})
  if(conf.mock){all('[data-act=paid]').forEach(n=>n.textContent='模拟付款');field('scanTip','仅限本机体验，不会真实扣款。')}
  await draw()
- if(!location.hash)try{const r=await api('receipt');if(r.code)location.replace('/success');else if(r.state==='pending'){step='isScan';await draw();await watch()}}catch{}
+ if(!location.hash)try{const r=await api('receipt');if(r.state==='pending'){step='isScan';await draw();await watch()}}catch{}
 }
 if(page==='purchase')purchase().catch(notice)
 if(page==='login'||page==='success'){
@@ -124,25 +132,56 @@ if(page==='activate'){
 if(page==='licenses'){
  action('saveCode',async()=>{await api('save',{code:input('#saveCode').value});location.reload()})
  action('logout',async()=>{await api('logout',{});location.replace('/login')})
- api('licenses').then(({items})=>{
+ api('licenses').then(({items,mail})=>{
+  field('mail',mail||'')
+  const add=(parent:HTMLElement,tag:string,cls='',text='')=>{
+   const n=document.createElement(tag);n.className=cls;n.textContent=text;parent.append(n);return n
+  }
+  if(!items.length)add(el('#cards'),'p','sub','还没有保存的授权码，请在下方添加。')
   for(const l of items){
-   const card=document.createElement('article');card.className='license-item'
-   const row=(s:string)=>{const p=document.createElement('p');p.textContent=s;card.append(p);return p}
-   const button=(text:string,f:()=>Promise<void>)=>{const b=document.createElement('button');b.textContent=text;b.onclick=()=>f().catch(notice);card.append(b)}
-   const suffix='尾号 '+l.suffix,number=row(suffix)
-   row('绑定设备 '+(l.model||'未激活')+' · 激活 '+l.start+' · 到期 '+l.until)
-   row('上次核对 '+l.seen+' · 当前版本 '+(l.version||'—'))
-   button('显示授权码',async()=>{number.textContent=number.textContent===suffix?(await api('reveal',{lic:l.id})).code:suffix})
-   button('续费',async()=>location.assign('/purchase#renew'))
-   button('下载安装包',async()=>location.assign('/download'))
+   const card=add(el('#cards'),'article','license-item lg3'),left=add(card,'div','lgl')
+   const button=(parent:HTMLElement,text:string,f:()=>Promise<void>,cls='bt')=>{
+    const b=add(parent,'button',cls,text);b.onclick=()=>f().catch(notice);return b
+   }
+   const parsed=(v:string)=>v&&v!=='—'?Date.parse(v.replace(' ','T')+(v.length===10?'T00:00':'')+'+08:00'):NaN
+   const start=parsed(l.start),end=parsed(l.until),now=Date.now()
+   const remaining=Math.max(0,Math.ceil((end-now)/86400000))
+   const state=l.status!=='active'?'已停用':!Number.isFinite(start)?'未激活':!Number.isFinite(end)?'永久':remaining?'使用中':'已到期'
+   const progress=end>start?Math.max(0,Math.min(1,(now-start)/(end-start))):0
+   const ruler=(parent:HTMLElement,cls:string,n:number)=>{
+    const strip=add(parent,'div',cls);strip.setAttribute('aria-hidden','true')
+    const at=Math.round((n-1)*progress)
+    for(let i=0;i<n;i++)add(strip,'i',i===at?'n':cls==='rk'?(i>at?'b':''):i<at?'b':'')
+   }
+   const box=add(add(left,'div','lc'),'div','lx'),head=add(box,'div','l1')
+   add(head,'span','','MoneyAgent');add(head,'span','l0',state)
+   ruler(box,'lt',42)
+   const foot=add(box,'div'),masked='MA-****-****-****-'+l.suffix
+   const number=add(foot,'p','m l2',masked),labels=add(foot,'div','l3')
+   add(labels,'span','',l.model||'尚未绑定');add(labels,'span','',end?l.until.slice(0,10)+' 到期':state)
+   const eye=button(left,'显示授权码',async()=>{
+    number.textContent=number.textContent===masked?(await api('reveal',{lic:l.id})).code:masked
+    eye.textContent=number.textContent===masked?'显示授权码':'隐藏授权码'
+   },'bt b2')
+   button(left,'下载安装包',async()=>location.assign('/download'),'bt b2')
+   const right=add(card,'div','box'),period=add(right,'section','cd pe'),line=add(period,'div','term-row')
+   add(line,'p','big2',state==='使用中'?'剩余 '+remaining+' 天':state)
+   button(line,'续费',async()=>location.assign('/purchase#renew'))
+   ruler(period,'rk',60)
+   const dates=add(period,'div','lbl')
+   add(dates,'span','',start?l.start.slice(0,10)+' 激活':'尚未激活');add(dates,'span','',end?l.until+' 到期':state)
+   const details=add(add(right,'section','cd'),'dl')
+   const row=(title:string,value:string)=>{
+    const pair=add(details,'div','rw');add(pair,'dt','',title);add(pair,'dd','',value||'—');return pair
+   }
+   row('绑定设备',l.model);row('上次核对',l.seen);row('当前版本',l.version)
    for(const order of l.history){
-    row(bj(Date.parse(order.paid))+' · '+order.days+' 天 · '+order.amount/100+' 元')
-    if(order.state==='issued')button('申请退款',async()=>{
+    const detail=row('购买',(order.days===365?'一年':order.days+' 天')+'，'+order.amount/100+' 元，'+(order.paid?bj(Date.parse(order.paid)).slice(0,10):'待核对'))
+    if(order.state==='issued')button(detail,'申请退款',async()=>{
      const txn=prompt('请输入付款时的交易单号')
      if(txn){await api('refund',{order:order.id,txn});notice('申请已提交，请等待审核。')}
-    })
+    },'lk')
    }
-   el('#cards').append(card)
   }
  }).catch(()=>location.replace('/login'))
 }

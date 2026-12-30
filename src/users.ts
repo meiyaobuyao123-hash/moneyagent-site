@@ -173,9 +173,18 @@ export function users(app:FastifyInstance,s:Store){
   }else if(b.action==='issue'){
    const to=email(b.email)
    check(b.amount==null||Number.isSafeInteger(b.amount)&&b.amount>=0&&b.amount<2147483647)
+   let remaining:number|null=null
+   if(b.replaces){
+    check(uuid(b.replaces),'请填写停用的原授权编号')
+    const old=await one(c,"select expires_at from licenses where id=$1 and status='disabled' and not perpetual and expires_at>now() for update",[b.replaces])
+    check(old&&!await one(c,'select 1 from orders where replaced=$1',[b.replaces]),'原授权不能补发或已经补发。',409)
+    remaining=+old.expires_at-Date.now()
+    check(remaining>0&&!b.amount,'补发不能重复收费。')
+   }
    const order=randomUUID()
    ref=(await s.provision(c,to,{order,price:b.amount==null?'—':'¥'+(b.amount/100).toFixed(2)})).lic
    await c.query("insert into orders(id,receipt,amount,channel,state,lic,paid,annual,days,agreement) values($1,$2,$3,'manual','issued',$4,now(),$5,365,$6)",[order,id(),b.amount||0,ref,cfg.price,rules.agreement])
+   if(remaining!==null)await c.query('update orders set replaced=$1,remaining_ms=$2,days=$3 where id=$4',[b.replaces,remaining,Math.max(1,Math.ceil(remaining/86400000)),order])
   }else if(['publish','withdraw','draft'].includes(b.action)){
    check(typeof b.version==='string'&&/^\d+\.\d+\.\d+$/.test(b.version))
    ref=b.version
@@ -185,12 +194,13 @@ export function users(app:FastifyInstance,s:Store){
    else check(await one(c,"update releases set scope=$2,changed=now() where version=$1 and (approved and signature is not null or $2='withdrawn') returning version",[ref,scope]),'版本不存在或未核验签名，无法发布。')
   }else{
    check(uuid(ref))
-   if(b.action==='refund')ok=await s.refund(c,ref)
+   if(b.action==='refund')ok=await s.refund(c,ref,b)
    else{
     const l=await one(c,'select * from licenses where id=$1 for update',[ref]);check(l,'没有此授权')
     const to=l.email?v.open('email',l.email):''
     switch(b.action){
      case 'disable':case 'restore':
+      if(b.action==='restore')check(!await one(c,'select 1 from orders where replaced=$1',[ref]),'已经补发，不能重复恢复。',409)
       check(l.status!=='refunded','退款后不能恢复。')
       await c.query('update licenses set status=$2,seq=seq+1 where id=$1',[ref,b.action==='disable'?'disabled':'active']);break
      case 'features':check(Array.isArray(b.features)&&b.features.every((k:string)=>['binance','cn_stock','futu'].includes(k)));await c.query('update licenses set features=$2 where id=$1',[ref,b.features]);break

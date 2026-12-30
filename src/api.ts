@@ -58,10 +58,17 @@ export function api(s:Store){
   check(['buy','renew'].includes(b.mode))
   const order=await s.transaction(async c=>s.create(c,q,b.mode==='renew'?(await s.lookup(c,b.code)).id:undefined))
   rep.setCookie('__Host-receipt',order.receipt,{...opts,maxAge:life})
+  // Access still expires exactly 24 hours after payment in receipt(). Allow a pending payment window.
+  rep.setCookie('__Host-receipt-'+order.order,order.receipt,{...opts,maxAge:life+900})
   return {number:order.order,contact:cfg.contact,amount:order.amount,expires:order.expires,manual:cfg.channel.name==='manual'}
  })
- const order=(cookie='')=>s.transaction(c=>s.receipt(c,cookie))
- app.get('/api/receipt',req=>order(req.cookies['__Host-receipt']))
+ const order=(req:import('fastify').FastifyRequest)=>{
+  const n=req.headers['x-order-id']
+  check(n===undefined||typeof n==='string'&&uuid(n),'无效订单',401)
+  const cookie=req.cookies[n?'__Host-receipt-'+n:'__Host-receipt']||''
+  return s.transaction(async c=>{const r=await s.receipt(c,cookie);check(!n||r.id===n,'无效订单',401);return r})
+ }
+ app.get('/api/receipt',req=>order(req))
  app.post('/api/pay/notify',async req=>{
   const {p,signature}=req.body as any
   try{check(p&&signature);await s.accept(p,signature)}catch(error){
@@ -72,7 +79,7 @@ export function api(s:Store){
  })
  if(!cfg.prod&&cfg.channel.name==='mock'){
   app.post('/api/simulate',async req=>{
-   const o=await order(req.cookies['__Host-receipt'])
+   const o=await order(req)
    check(o.state==='pending'&&o.expires>Date.now(),'订单已过期')
    const p={order:o.id,transaction:'demo-'+o.id,merchant:'demo',amount:o.amount,currency:'CNY',channel:'mock'}
    await s.accept(p,(cfg.channel as any).capture(p));return {ok:true}
