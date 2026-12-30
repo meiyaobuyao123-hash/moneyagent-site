@@ -29,6 +29,8 @@ try{
   const u=new URL(r.request().url())
   if(u.origin!==root){errors.push('external');return r.abort()}
   if(['/license.css','/index.html','/typography/hans.woff2','/typography/latin.woff2'].includes(u.pathname))return r.fulfill({path:desk+u.pathname})
+  if(u.pathname==='/typography/%E5%AD%97%E4%BD%93.css'||/^\/typography\/files\/[a-z0-9-]+\.woff2$/.test(u.pathname))return r.fulfill({path:desk+decodeURIComponent(u.pathname)})
+  if(u.pathname==='/material.css')return r.fulfill({path:core+'/material.css'})
   if(u.pathname==='/style.css')return r.fulfill({path:core+'/style.css'})
   if(u.pathname==='/panel')return r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/style.css"><div class="tc-shell"><nav class="tc-rail"></nav><main class="tc-screen"></main></div>'})
   if(u.pathname==='/app.js')return r.fulfill({contentType:'application/javascript',body:gate+`;

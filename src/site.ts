@@ -27,6 +27,11 @@ export function siteApp(s:Store,dir='dist'){
   const asset=assets.get(path)
   if(!asset)return rep.code(404).type('text/html; charset=utf-8').send(assets.get('/404.html'))
   rep.header('Cache-Control','no-store')
+  if(path.startsWith('/admin/')&&path.endsWith('.html')&&path!=='/admin/adminlogin.html'){
+   const cookie=req.cookies['__Host-session']
+   if(!cookie||!(await s.cfg.pool.query('select 1 from sessions where id=$1 and admin=true and expires>now()',[s.v.mac('session',cookie)])).rowCount)
+    return rep.redirect('/admin/adminlogin')
+  }
   if(path.startsWith('/brand/'))return rep.type(path.endsWith('.svg')?'image/svg+xml':path.endsWith('.ico')?'image/x-icon':'image/png').send(asset)
   if(path.endsWith('.woff2'))return rep.type('font/woff2').send(asset)
   return rep.type((path.endsWith('.html')?'text/html':path.endsWith('.css')?'text/css':'text/javascript')+'; charset=utf-8').send(asset)

@@ -1,7 +1,7 @@
 import {el,all,field,action,notice,api,copy,docState} from './client.ts'
 import {timeLeft} from './grid.ts'
 import {home} from './home.ts'
-import {priceFor,bj} from '../terms.ts'
+import {priceFor,bj,refundable,DAY} from '../terms.ts'
 docState()
 const page=document.body.dataset.page
 const input=(s:string)=>el<HTMLInputElement>(s)
@@ -17,31 +17,44 @@ async function purchase(){
  const conf=await api('init')
  let i=3,mac=0,pay=0,mode=location.hash==='#renew'?'renew':'buy',step='isForm',token=0,receipt:any,quote:any
  const custom=input('#dn'),slide=input('[type=range]'),box=input('#ok'),rc=input('#rc')
- custom.value=slide.value='30'
+ const allowed=[3,7,...Array.from({length:352},(_,i)=>i+8),365]
+ const ruler=el('.day-ruler')
+ el('[data-custom]').hidden=!conf.plans.includes('custom')
+ const choose=(d:number)=>{
+  i=d===3?0:d===7?1:d>=360&&d<=365?3:2
+  if(i===2)custom.value=String(d)
+ }
+ custom.value='365'
  const days=()=>[3,7,Number(custom.value),365][i]
  const draw=async()=>{
   const n=days(),valid=i!==2||Number.isInteger(n)&&n>=8&&n<=359
   const kind=i===3?'year':i===2?'custom':'short'
   quote=null;const mark=++token
   show(step,mode==='buy'?'isNew':'isRenew',i===2?'isCustom':'')
-  select('[data-option=plans]',i);select('[data-option=macs]',mac);select('[data-option=pays]',pay)
+  select('[data-option=macs]',mac);select('[data-option=pays]',pay)
   for(const a of ['buy','renew']){const b=el('[data-act='+(a==='buy'?'toNew':'toRenew')+']');b.classList.toggle('on',mode===a);b.setAttribute('aria-pressed',String(mode===a))}
   for(const b of all('[data-option=plans]')){
-   const j=Number(b.dataset.index),d=[3,7,valid?Number(custom.value):30,365][j]
-   b.hidden=!conf.plans.includes(['short','short','custom','year'][j])
+   const j=Number(b.dataset.index),d=Number(b.dataset.days)
+   const enabled=conf.plans.includes(['short','short','custom','year'][j])
+   b.toggleAttribute('disabled',!enabled);b.classList.toggle('on',d===n);b.setAttribute('aria-pressed',String(d===n))
+   if(!enabled){field('p.price','暂未开放',b);continue}
    const cost=priceFor(d,conf.price)/100
-   field('p.price',String(cost),b);field('p.per',j===2?d+' 天，日均 '+(cost/d).toFixed(2):'日均 '+(cost/d).toFixed(2)+' 元',b)
+   field('p.price',cost+' 元',b);field('p.per',j===2?d+' 天，日均 '+(cost/d).toFixed(2):'日均 '+(cost/d).toFixed(2)+' 元',b)
   }
   field('err','')
   if(!valid){field('tip','请输入 8 至 359 之间的天数。短期使用可选择 3 天或 7 天，360 天起按一年计价。');return}
+  if(document.activeElement!==custom)custom.value=String(n)
+  slide.value=String(allowed.indexOf(n));slide.setAttribute('aria-valuetext',n+' 天')
+  const pivot=Math.round(80*Number(slide.value)/354)
+  all('i',ruler).forEach((e,index)=>e.className=index===pivot?'current':index<pivot?'done':'')
   const amount=priceFor(n,conf.price)/100
   field('tip',n+' 天 '+amount+' 元'+(n>=204?'，再加 '+(conf.price/100-amount)+' 元可升级为一年。':'。'))
   field('len',i===3?'一年':n+' 天');field('per',(amount/n).toFixed(2));field('sum',String(amount))
   field('payText',conf.manual?'提交订单':'支付 '+amount+' 元');field('payName',pay?'微信支付':'支付宝')
-  field('start',mode==='renew'?'原有效期后顺延':'首次激活时');field('cardL',mode==='renew'?'续费':'新购')
+  field('start',mode==='renew'?'原有效期后顺延':'首次激活时');field('cardL',mode==='renew'?'续费':'付款后生成');field('cardCode','MA-****-****-****-****')
   const q=await api('quote',{kind,days:n})
   if(mark!==token)return
-  if(q.amount===Math.round(amount*100))quote=q
+  if(q.amount===Math.round(amount*100)){quote=q;field('sum',String(q.amount/100))}
   else{
    const updated=await api('init')
    if(mark!==token)return
@@ -51,10 +64,15 @@ async function purchase(){
   }
  }
  for(const group of ['plans','macs','pays'])all('[data-option='+group+']').forEach(n=>n.onclick=()=>{
-  const j=Number(n.dataset.index);if(group==='plans')i=j;else if(group==='macs')mac=j;else pay=j
+  const j=Number(n.dataset.index);if(group==='plans')choose(Number(n.dataset.days));else if(group==='macs')mac=j;else pay=j
   draw().catch(notice)
  })
- for(const n of [custom,slide])n.oninput=()=>{if(n===slide)custom.value=n.value;else slide.value=n.value;draw().catch(notice)}
+ const pick=(n:number)=>{choose(n);box.checked=false;draw().catch(notice)}
+ slide.oninput=()=>pick(allowed[Number(slide.value)])
+ custom.oninput=()=>pick(Number(custom.value))
+ custom.onblur=()=>{if(i===3)custom.value='365'}
+ all('[data-step]').forEach(b=>b.onclick=()=>pick(allowed[Math.min(354,Math.max(0,Number(slide.value)+Number(b.dataset.step)))]))
+
  action('toNew',()=>{mode='buy';return draw()});action('toRenew',()=>{mode='renew';return draw()})
  rc.onchange=async()=>{try{const x=await api('renew-info',{code:rc.value});field('codeTip','尾号 '+x.suffix+' · '+x.until)}catch(e){notice(e)}}
  const confirmReceipt=(r:{number?:string;id?:string;contact?:string})=>{
@@ -124,7 +142,7 @@ if(page==='recover'){
  show('a');let method='alipay'
  const channel=(m:string)=>{method=m;select('[data-act=ali],[data-act=wx]',m==='alipay'?0:1);const wx=m==='wechat'
  field('where',wx?'微信 → 我 → 服务 → 钱包 → 账单，打开这笔付款，复制“交易单号”。':'支付宝 → 我的 → 账单，打开这笔付款，复制“订单号”。')
- field('bill',wx?'微信支付账单':'支付宝账单');field('field',wx?'交易单号':'订单号');field('cap','请填写标蓝的单号')}
+ field('bill',wx?'微信支付账单':'支付宝账单');field('field',wx?'交易单号':'订单号');field('cap',wx?'示意图 · 使用微信支付账单中标蓝的交易单号。':'示意图 · 使用支付宝账单中标蓝的订单号。')}
  channel(method);action('ali',()=>channel('alipay'));action('wx',()=>channel('wechat'))
  action('find',async()=>{
   const res=await api('recover',{method,txn:input('#no').value,amount:Math.round(Number(input('#amt').value)*100)})
@@ -132,7 +150,7 @@ if(page==='recover'){
  })
  action('again',()=>{code='';field('code','');show('a')})
 }
-action('copy',async()=>{await navigator.clipboard.writeText(code);saved=true;notice('已复制')})
+action('copy',async()=>{await navigator.clipboard.writeText(code);saved=true;field('copyText','已复制');notice('已复制')})
 if(page==='activate'){
  const fragment=location.hash.slice(1);history.replaceState(null,'',location.pathname)
  if(/^MA-([A-Z0-9]{4}-){3}[A-Z0-9]{4}$/.test(fragment))el('#open').onclick=()=>location.assign('moneyagent://activate#'+fragment)
@@ -202,4 +220,31 @@ if(page==='licenses'){
    }
   }
  }).catch(()=>location.replace('/login'))
+}
+
+if(page==='refund'){
+ const slider=input('#ud'),annual=Number(slider.dataset.price)
+ let days=365
+ const update=()=>{
+  const used=Number(slider.value),amount=priceFor(days,annual)
+  const cents=refundable({days,amount,annual},0,used*DAY)
+  slider.style.setProperty('--p',used/30*100+'%')
+  el('#usedDays').textContent=String(used)
+  el('#estimate').textContent=String(cents/100)
+  el('#estimateWhy').textContent='支付 '+amount/100+' 元，扣除 '+(amount-cents)/100+' 元。'+(used<3?'不足 3 天按 3 天计算。':'')
+  all('[data-refund-days]').forEach(n=>{const on=Number(n.dataset.refundDays)===days;n.classList.toggle('on',on);n.setAttribute('aria-pressed',String(on))})
+ }
+ all('[data-refund-days]').forEach(b=>b.onclick=()=>{days=Number(b.dataset.refundDays);update()})
+ slider.oninput=update;update()
+}
+if(page==='contact'&&document.querySelector('.contact-form')){
+ const choices=all('.fm7 .s7 button')
+ let topic=0
+ choices.forEach((e,i)=>e.onclick=()=>{topic=i;select('.fm7 .s7 button',i)})
+ select('.fm7 .s7 button',topic)
+ action('contact',async()=>{
+  if(!input('#q2').reportValidity())return
+  await api('support',{topic,mail:input('#q2').value,order:input('#q3').value,message:input('#q4').value})
+  input('#q4').value='';notice('问题已提交，请留意邮箱。')
+ })
 }

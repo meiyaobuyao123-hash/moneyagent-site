@@ -12,7 +12,7 @@ const source=(name:string)=>read('pages/'+name,'utf8')
 mkdirSync(dir,{recursive:true})
 cpSync('pages/fonts/files',dir+'/fonts',{recursive:true})
 cpSync('pages/brand',dir+'/brand',{recursive:true})
-const common=source('material.css')+'\n'+source('common.css')+'\n'+source('fonts/字体.css').replaceAll('./files/','/fonts/')
+const common=source('material.css').replace(/\.sb\{/g,'.fx.sb{').replace(/\.tb\{/g,'.ap .tb{').replace(/\.mn\{/g,'.ap .mn{')+'\n'+source('common.css')+'\n'+source('fonts/字体.css').replaceAll('./files/','/fonts/')
 function output(name:string,data:string){
  if(/<script(?![^>]+src=")|\son\w+=|support\.js|x-dc|sc-(?:if|for)|\{\{|data-ph|javascript:|https?:\/\//i.test(data))throw Error('存在未处理的预览、外部地址或脚本 '+name)
  mkdirSync(dir,{recursive:true});save(dir+'/'+name,data)
@@ -24,7 +24,15 @@ for(const key of [...Object.keys(titles),...Object.keys(supplementary)]){
  if(isAdmin&&!existsSync('src/web/admin.ts'))continue
  const aux=supplementary[key],template=aux?'download':existsSync('pages/'+key+'.html')?key:'overview'
  const $=load(source(template+'.html'),null,false)
- if(aux){
+ const designed=existsSync('pages/'+key+'.part.html')
+ if(designed){
+  $('main').html(source(key+'.part.html'))
+  if(key==='contact'&&!/^[^ @]+@[^ @]+\.[^ @]+$/.test(site.contact)){
+   $('.contact-form,.contact-info').remove()
+   if(prod&&site.contact)$('.dc7 section').last().append($('<p class="support-alternative">').text(site.contact))
+   $('.dc7 .g7').css('display','block')
+  }
+ }else if(aux){
   $('main').empty().append('<article class="w document"><h1 class="h2"></h1><p></p><a class="bt" href="/">返回首页</a></article>')
   $('main h1').text(aux[0]);$('main p').text(aux[1])
   if(['privacy','terms','risk','refund'].includes(key)&&!site.reviewed)$('main p').after('<p>草稿，尚未确认。</p>')
@@ -32,6 +40,11 @@ for(const key of [...Object.keys(titles),...Object.keys(supplementary)]){
  }
  if(isAdmin){
   $('.sb a').each((i,e)=>{$(e).attr('href','/admin/'+['overview','orders','list','release','audit','settings'][i])})
+  $('.sb a').each((_,e)=>{
+   const current=$(e).attr('href')==='/admin/'+(key==='detail'?'list':key)
+   $(e).toggleClass('on',current)
+   if(current)$(e).attr('aria-current','page');else $(e).removeAttr('aria-current')
+  })
   if(key!=='adminlogin')$('main').attr('hidden','')
   if(key==='detail')$('main>a').attr('href','/admin/list')
   if(key==='list'||key==='release')$('tbody tr').slice(1).remove()
@@ -44,19 +57,37 @@ for(const key of [...Object.keys(titles),...Object.keys(supplementary)]){
  }
  if(isAdmin&&key!==template)$('main').html('<h1>'+titles[key]+'</h1><div id="extras"></div>')
  $('[data-cfg]').each((_,e)=>{$(e).text(String(site[$(e).attr('data-cfg') as keyof typeof site]))})
- if(!site.filing)$('[data-cfg=filing]').remove()
+ $('header a,nav a,details.menu a').filter((_,a)=>$(a).text().trim()==='下载').attr('href','/download')
+ if(!site.company||site.company==='主体名称'){
+  const node=$('[data-cfg=company]')
+  node.each((_,n)=>{const prev=$(n).get(0)?.prev;if(prev&&prev.type==='text')prev.data=prev.data.replace(/©\s*\d{4}/,'©')})
+  node.text('MoneyAgent').removeClass('ph')
+ }
+ if(!site.filing||site.filing==='备案号')$('[data-cfg=filing]').remove()
  for(const [label,path] of Object.entries({用户协议:'terms',隐私政策:'privacy',退款规则:'refund',风险说明:'risk',联系客服:'contact'})){
   $('a').filter((_,e)=>$(e).text().includes(label)).attr('href','/'+path)
+ }
+ if(key==='purchase'){
+  $('.pk').html([3,7,30,90,180,365].map((n,i)=>'<button type="button" data-option="plans" data-index="'+[0,1,2,2,2,3][i]+'" data-days="'+n+'"><b>'+(n===365?'一年':n+' 天')+'</b><span data-field="p.price"></span></button>').join(''))
+  $('.cu').parent().removeAttr('data-view').attr('data-custom','')
+  $('.cu').prepend('<div class="day-ruler"><div aria-hidden="true">'+Array.from({length:81},()=>'<i></i>').join('')+'</div></div>')
+  $('.cu input[type=range]').attr({min:'0',max:'354'}).appendTo('.day-ruler')
+  $('.cu1 .sub').text('3 天、7 天或 8 至 365 天')
+  $('#dn').before('<button type="button" data-step="-1" aria-label="减少一天">−</button>').after('<button type="button" data-step="1" aria-label="增加一天">+</button>')
+  $('[data-field=cardCode]').text('MA-****-****-****-****')
  }
  if(key==='purchase'&&prod){
   $('[data-option=pays]').closest('section').remove()
   $('[data-view=isLate]').remove()
   $('[data-act=go]').text('提交订单')
   $('[data-view=isScan]').html('<div class="qr"><h2 tabindex="-1" class="h3">订单已提交</h2><p>请将订单号提供给客服，核实收款后此页自动显示授权码。</p><p>订单号 <b data-field="number"></b></p><p>联系客服 <b data-field="contact"></b></p></div>')
-  $('[data-option=plans]').slice(0,3).remove()
+  $('[data-option=plans]').slice(0,5).attr('disabled','').find('[data-field]').text('暂未开放');$('[data-custom]').attr('hidden','')
   $('[data-field=sum]').text(site.price)
  }
- if(key==='download')$('a').filter((_,a)=>$(a).text().includes('1.0.0')).attr('href','/api/download')
+ if(!prod)$('a[href="/api/download"]').removeAttr('href').attr('aria-disabled','true').text('暂未开放下载')
+ if(key==='login'||key==='recover')$('input').removeAttr('value')
+ if(key==='recover')$('#no').attr('placeholder','请粘贴账单中的单号')
+ if(key==='refund')$('#ud').attr('data-price',prod?String(Number(site.price.slice(1))*100):'20000')
  if(key==='success')$('[data-cfg=order]').attr('data-field','order').text('')
  if(key==='mail')$('[data-cfg=order]').attr('data-field','order')
  if(key==='mail'||key==='success')$('a').filter((_,e)=>$(e).text().includes('前往激活')).attr('href','/activate')
@@ -64,7 +95,7 @@ for(const key of [...Object.keys(titles),...Object.keys(supplementary)]){
  const html=$.html().replaceAll('1.0.0',site.version).replace(/[\t ]+\n/g,'\n')
  const area=isAdmin?'admin/':''
  const title=aux?aux[0]:titles[key]
- const css=source(template+'.css')+'\n'+common+(isAdmin&&existsSync('pages/admin.css')?'\n'+source('admin.css'):'')
+ const css=source((designed?key:template)+'.css')+'\n'+common+(isAdmin&&existsSync('pages/admin.css')?'\n'+source('admin.css'):'')
  const js=key==='mail'?'':'<script defer src="/'+area+'site.js"></script>'
  const robots=isAdmin||!prod?'<meta name="robots" content="noindex,nofollow">':''
  mkdirSync(dir+'/'+area,{recursive:true})

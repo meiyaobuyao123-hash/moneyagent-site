@@ -25,6 +25,11 @@ export async function setupToken(s:Store){
  return token
 }
 const safeReason=(s:string)=>typeof s==='string'&&s.trim().length>=2&&s.length<=180&&!/[<>\x00-\x1f@]|MA-|[A-Za-z0-9]{16}/i.test(s)
+export function safeQuestion(value:unknown){
+ if(typeof value!=='string'||value.trim().length<4||value.length>1000)return false
+ const normalized=value.normalize('NFKC')
+ return !/(?:private[ _-]?key|api[ _-]?key|secret|助记词|私钥|sk-|seed phrase|MA-(?:\w{4}-){3}|[a-z0-9_+/=-]{24,}|(?:\b[a-z]{2,10}\s+){11}[a-z]{2,10}|(?:\p{Script=Han}\s+){11}\p{Script=Han}|[\x00-\x08\x0b\x0c\x0e-\x1f])/iu.test(normalized)
+}
 export function users(app:FastifyInstance,s:Store){
  const {v,cfg}=s
  const token=(r:FastifyRequest)=>v.mac('session',r.cookies[sessionKey]||'')
@@ -106,6 +111,17 @@ export function users(app:FastifyInstance,s:Store){
   check(x?.seed&&now>Number(x.last_step||0)&&eq(totp(Buffer.from(v.open('otp',x.seed),'base64url'),now),pin),'请使用新的动态验证码。',403)
   await c.query('update admins set last_step=$1 where id=1',[now])
  }
+ app.post('/api/support',{config:{rateLimit:{max:3,timeWindow:600000}}},async r=>{
+  check(cfg.contact,'尚未开放客服邮件。',404)
+  const to=email(cfg.contact),b=r.body as any
+  check(b&&Number.isInteger(b.topic)&&b.topic>=0&&b.topic<4)
+  const address=email(b.mail)
+  check(typeof b.order==='string'&&/^[0-9-]{0,32}$/.test(b.order),'请填写数字订单号或留空。')
+  check(safeQuestion(b.message)&&!/[a-z0-9_-]{24,}/i.test(address),'请描述问题，移除疑似密钥、私钥或助记词的内容后再提交。')
+  const topic=['付款与授权','安装与更新','策略与交易','其他'][b.topic]
+  await s.transaction(c=>s.mail(c,to,'客服问题',{message:[topic,address,b.order,b.message].join('\n')}))
+  return {ok:true}
+ })
  const tight={config:{rateLimit:{max:8,timeWindow:60000}}}
  app.post('/admin/api/setup',tight,async(r,rep)=>s.transaction(async c=>{
   const b=r.body as any,x=await one(c,'select * from admins where id=1 and pass is null and expires>now() for update')
@@ -158,7 +174,10 @@ export function users(app:FastifyInstance,s:Store){
   return {experience:s.cfg.experience&&!s.cfg.prod,items,terms:await get("select case days when 365 then '一年' when 7 then '7 天' when 3 then '3 天' else '自定义' end as label,count(*) n from orders where paid>=date_trunc('day',now(),'Asia/Shanghai')-interval '29 days' group by 1"),versions:await get("select version,count(*) n from devices group by version order by n desc"),stats:Object.values(stats),total:items.length,
    daily:await get("select to_char(day at time zone 'Asia/Shanghai','MM-DD') as day, (select count(*) from orders where paid>=day and paid<day+interval '1 day') n from generate_series(date_trunc('day',now(),'Asia/Shanghai')-interval '29 days',date_trunc('day',now(),'Asia/Shanghai'),interval '1 day') day"),
    attention:await get("select why,at,ref from attention order by at desc limit 40"),
-   orders:await get('select id,state,amount,created,lic,channel,renew,txn,refund_request,days from orders order by created desc limit 200'),
+   orders:await get(`select id,state,amount,created,lic,channel,renew,txn,refund_request,days from orders
+    where state in ('pending','review','paid') or (refund_request is not null and state='issued')
+    or id in (select id from orders order by created desc,id limit 200)
+    order by created desc,id`),
    audit:await get('select action,ref,reason,at from audit order by id desc limit 200'),
    releases:await get("select version,scope,issued,security,approved,notes,(select count(*) from devices d where d.version=r.version)||' 台' installs from releases r order by issued desc,string_to_array(version,'.')::int[] desc")}
  }))
@@ -169,7 +188,7 @@ export function users(app:FastifyInstance,s:Store){
   await second(c,await one(c,'select * from admins where id=1 for update'),b.pin)
   let ref=b.id,ok=true
   if(b.action==='grant'){
-   await s.grant(c,ref,b)
+   ok=(await s.grant(c,ref,b))==='issued'
   }else if(b.action==='issue'){
    const to=email(b.email)
    check(b.amount==null||Number.isSafeInteger(b.amount)&&b.amount>=0&&b.amount<2147483647)

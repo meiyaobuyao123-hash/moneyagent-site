@@ -46,7 +46,10 @@ export function timeLeft(expires:number,now:number){
 }
 export function remaining(end:string,now:number,len:number){
  if(!end)return null
- const t=Date.parse(end+'T16:00:00Z'),last=new Date(t)
+ const t=/^\d{4}-\d\d-\d\d$/.test(end)?Date.parse(end+'T16:00:00Z'):
+  /^\d{4}-\d\d-\d\d \d\d:\d\d(:\d\d)?$/.test(end)?Date.parse(end.replace(' ','T')+'+08:00'):NaN
+ if(!Number.isFinite(t))return null
+ const last=new Date(t)
  last.setUTCFullYear(last.getUTCFullYear()-1)
  const days=Math.max(0,Math.ceil((t-now)/86400000)),year=Math.round((t-last.valueOf())/86400000)
  return {days,marks:ticks(len,(1-days/year)*(len-1),'renewal')}

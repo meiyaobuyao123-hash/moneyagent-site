@@ -119,9 +119,11 @@ function render(d:any){
     const td=all('td',tr)
     text('b',l.suffix,tr);td[1].textContent=l.mail==='—'?'未注册':l.mail;text('.pill',l.label,tr)
     badge(el('.pill',tr),l.label)
-    td[2].dataset.term=String(l.history?.[0]?.days??'');td[3].textContent=l.model||'—';td[4].textContent=lastSeen(l.seen,l.status)
+    const days=l.history?.[0]?.days
+    td[2].textContent=days===365?'一年':days?days+' 天':'—'
+    td[4].textContent=l.model||'—'
     const rk=el('.rk',tr),r=remaining(l.until,Date.now(),rk.children.length)
-    if(r){marks(rk,r.marks);text('.mr .sub','还剩 '+r.days+' 天',tr)}else td[5].textContent=l.status==='refunded'?'—':'永久'
+    if((!l.start||l.start==='—')&&l.status==='active')td[5].textContent='未开始';else if(r){marks(rk,r.marks);text('.mr .sub','还剩 '+r.days+' 天',tr)}else td[5].textContent=l.status==='refunded'||(l.until&&l.until!=='—')?'—':'永久'
     el<HTMLAnchorElement>('a',td[6]).href='/admin/detail?id='+encodeURIComponent(l.id)
     body.append(tr)
    }
@@ -137,8 +139,8 @@ function render(d:any){
   const selected=new URL(location.href).searchParams.get('id')
   const l=items.find(i=>i.id===selected)
   if(!l){main.textContent='没有找到授权，请返回授权列表。';return}
-  text('.l2','MA-••••-••••-••••-'+l.suffix);text('.l0',l.status==='active'?'正常':'已停用')
-  text('.l3 span',l.model||'—');text('.l3 span:last-child',l.until?'到期时间 '+l.until:'永久')
+  text('.l2','MA-••••-••••-••••-'+l.suffix);text('.l0',l.status==='active'?(!l.start||l.start==='—'?'未激活':'正常'):'已停用')
+  text('.l3 span',l.model||'—');text('.l3 span:last-child',(!l.start||l.start==='—')?'未开始':l.until&&l.until!=='—'?'到期时间 '+l.until:'永久')
   all('dl dd').forEach((x,i)=>x.textContent=[l.mail,l.order,l.version||'—',l.start][i])
   const log=el('.ev');log.replaceChildren()
   for(const e of d.audit.filter((q:any)=>q.ref===l.id)){
@@ -147,12 +149,21 @@ function render(d:any){
    li.append(a,b);log.append(li)
   }
   const section=el('.dg>section')
-  all('.ac2 button',section).forEach((b,i)=>{const act=['resend','email','rotate','refund'][i];if(!act){b.remove();return} b.textContent=names[act]
+  // 不按数组下标分配操作。标题不在明确的列表内时禁止执行。
+  const actionsByTitle=new Map([['重新发送授权码','resend'],['修改邮箱','email'],['更换授权码','rotate'],['退款并停用','refund']])
+  for(const line of all('.ac2',section)){
+   const title=el('b',line).textContent?.trim()||'',act=actionsByTitle.get(title)
+   const b=el<HTMLButtonElement>('button',line);b.textContent=title
+   if(!act){
+    b.disabled=true
+    el('.sub',line).textContent='暂未开放，不会改变授权时长。'
+    continue
+   }
    b.onclick=()=>{
-    if(act==='refund'){location.assign('/admin/orders?lic='+l.id);return}
+    if(act==='refund'){location.assign('/admin/orders?lic='+encodeURIComponent(l.id));return}
     operation(act,l.id)
    }
-  })
+  }
   const more=document.createElement('details'),caption=document.createElement('summary')
   caption.textContent='授权状态与模块';more.append(caption)
   for(const a of [l.status==='active'?'disable':'restore','features'])more.append(button(names[a],()=>operation(a,l.id,{features:l.features})))
@@ -167,6 +178,7 @@ function render(d:any){
   el<HTMLInputElement>('#sec').checked=!!latest?.security
   text('.g2 h2',latest?.version||'尚无版本')
   text('.g2 .pill',latest?.approved?'签名和公证已通过':'等待核验')
+  badge(el('.g2 .pill'),latest?.approved?'active':'长期离线')
   choices.forEach((b,i)=>b.onclick=()=>{which=i;choices.forEach((x,j)=>{x.classList.toggle('on',i===j);x.setAttribute('aria-pressed',String(i===j))})
    const rk=el('.rk');marks(rk,ticks(rk.children.length,[0,10,20,40][i],'scope'))})
   const active=scopes.indexOf(latest?.scope)
@@ -177,7 +189,7 @@ function render(d:any){
    const tr=tpl.cloneNode(true) as HTMLElement,td=all('td',tr)
    text('b',r.version,tr);text('.pill',({draft:'草稿',self:'仅自己',all:'全部用户',withdrawn:'已撤回'} as any)[r.scope]||r.scope+'%',tr)
    badge(el('.pill',tr),r.scope)
-   td[2].textContent=r.installs??'—';td[3].textContent=r.issued??'—';td[4].textContent=r.feedback??'—'
+   td[2].textContent=r.installs??'—';td[3].textContent=/^\d{4}-\d\d-\d\d/.test(r.issued)?beijing(r.issued).slice(0,10):'—';td[4].textContent=r.feedback??'—'
    const view=button('查看',()=>{
     const dlg=document.createElement('dialog'),h=document.createElement('h2'),p=document.createElement('p')
     h.textContent=r.version;p.textContent=r.notes||'暂无更新说明';dlg.append(h,p)
@@ -190,7 +202,20 @@ function render(d:any){
  }
  if(page==='orders'){
   const lic=new URL(location.href).searchParams.get('lic')
-  for(const o of d.orders.filter((o:any)=>!lic||o.lic===lic))row(el('#extras'),beijing(o.created)+' · '+o.id+' · '+(o.txn||'')+(o.renew?' 续费':''),({pending:'待付款',issued:'已发码',refunded:'已退款',expired:'已过期',review:'待人工处理',paid:'已付款'} as any)[o.state],'¥'+(o.amount/100).toFixed(2),o.channel==='manual'&&o.state==='pending'?button('确认收款并发放授权',()=>operation('grant',o.id)):o.state==='issued'&&o.refund_request?button(o.channel==='manual'?'核销已退款':'退款',()=>operation('refund',o.id,{manual:o.channel==='manual'})):'')
+  const table=document.createElement('table'),head=table.createTHead().insertRow()
+  table.className='order-grid'
+  for(const k of ['创建时间（北京）','订单号','渠道单号','状态','金额','操作']){
+   const th=document.createElement('th');th.textContent=k;head.append(th)
+  }
+  const tbody=table.createTBody()
+  for(const o of d.orders.filter((o:any)=>!lic||o.lic===lic)){
+   const tr=tbody.insertRow()
+   for(const value of [beijing(o.created),o.id+(o.renew?'（续费）':''),o.txn||'—',({pending:'待付款',issued:'已发码',refunded:'已退款',expired:'已过期',review:'待人工处理',paid:'已付款'} as Record<string,string>)[o.state]||o.state,'¥'+(o.amount/100).toFixed(2)])tr.insertCell().textContent=value
+   tr.insertCell().append(o.channel==='manual'&&o.state==='pending'?button('确认收款并发放授权',()=>operation('grant',o.id)):o.state==='issued'&&o.refund_request?button(o.channel==='manual'?'核销已退款':'退款',()=>operation('refund',o.id,{manual:o.channel==='manual'})):'')
+  }
+  if(tbody.rows.length)el('#extras').append(table)
+  else el('#extras').textContent='没有匹配的订单。'
+
  }
  if(page==='audit')for(const a of d.audit)row(el('#extras'),beijing(a.at),names[a.action]||a.action,a.reason)
  if(page==='settings')row(el('#extras'),'闲置 30 分钟后自动退出',button('退出登录',async()=>{await api('logout',{});location.replace('/admin/adminlogin')}))

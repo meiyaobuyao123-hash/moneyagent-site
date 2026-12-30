@@ -37,9 +37,12 @@ export function home(){
  let frame=0
  function wave(){
   if(!bars||!label||!visible.has(bars))return
-  if(!bars.children.length)bars.replaceChildren(...Array.from({length:84},()=>document.createElement('i')))
-  label.textContent=words[Math.floor(frame/68)%6]
-  Array.from(bars.children).forEach((v,j)=>{(v as HTMLElement).style.height=(12+68*Math.abs(Math.sin(j*.16+frame*.04))*Math.sin(Math.PI*j/84))+'%'})
+  const n=bars.children.length,phase=Math.floor(frame/68)%words.length
+  Array.from(label.children).forEach((v,j)=>v.classList.toggle('on',j===phase))
+  Array.from(bars.children).forEach((v,j)=>{
+   v.classList.toggle('on',Math.floor(j*6/n)===phase)
+   ;(v as HTMLElement).style.transform='scaleY('+(.16+.68*Math.abs(Math.sin(j*.16+frame*.04))*(.5+.5*Math.sin(Math.PI*j/n)))+')'
+  })
   frame++
  }
  select(0)

@@ -116,6 +116,9 @@ test('未配置商户，按原订单发放、二次验证、重复处理和续�
  await s.poll()
  const o=(await admin('dashboard')).body.orders[0]
  a.equal(o.id,order.body.number);a.equal(o.state,'pending');a.equal(o.channel,'manual')
+ await z.pool.query("insert into orders (id,days,amount,channel,state,receipt,annual,agreement) select gen_random_uuid(),365,20000,'manual','expired',gen_random_uuid()::text,20000,'QA' from generate_series(1,201)")
+ a.ok((await admin('dashboard')).body.orders.some((r:any)=>r.id===o.id),'最近 200 条以外的待处理订单也必须可见')
+ await z.pool.query("delete from orders where agreement='QA' and state='expired'")
  const action={action:'grant',id:o.id,reason:'核对原单',txn:id(),method:'wechat',amount:o.amount}
  a.equal((await admin('action',action)).code,403)
  await z.pool.query('update admins set last_step=null')
@@ -136,6 +139,13 @@ test('未配置商户，按原订单发放、二次验证、重复处理和续�
  a.equal((await confirm(amount)).body.ok,true)
  a.equal((await z.pool.query('select state from orders where id=$1',[renew.order])).rows[0].state,'refunded')
  a.equal(await z.count('licenses'),1);a.equal(await z.count('mail'),0)
+ const late=await s.transaction(c=>s.create(c,{kind:'year',days:365},lic))
+ await z.pool.query("update licenses set status='disabled' where id=$1",[lic])
+ await z.pool.query('update admins set last_step=null')
+ const held=await admin('action',{...action,id:late.order,txn:id(),pin:pin()})
+ a.equal(held.body.ok,false)
+ a.equal((await z.pool.query('select state from orders where id=$1',[late.order])).rows[0].state,'review')
+ a.equal((await z.pool.query("select action from audit where ref=$1",[late.order])).rows[0].action,'grant-failed')
 })
 
 async function localAdmin(t:import('node:test').TestContext,trial=false){
@@ -236,4 +246,17 @@ test('G16–18 后台先查会话，原因只收普通文本，过期不允许�
  }
  a.equal(await count('audit'),0)
  a.equal(await count("licenses where status='active'"),1)
+})
+
+import {siteApp} from '../src/site.ts'
+test('后台七页要求有效会话，退出后和伪造的会话均不得进入',async t=>{
+ const z=await setup(),app=siteApp(z.s)
+ t.after(async()=>{await app.close();await z.done()})
+ for(const name of ['overview','orders','list','detail','release','settings','audit'])for(const suffix of ['','.html']){
+  const r=await app.inject({url:'/admin/'+name+suffix,headers:{host:'admin.localhost'},cookies:{'__Host-session':'not-a-session'}})
+  a.equal(r.statusCode,302)
+  a.equal(r.headers.location,'/admin/adminlogin')
+ }
+ const r=await app.inject({url:'/does-not-exist',headers:{host:'localhost'}})
+ a.equal(r.statusCode,404);a.match(r.body,/404/)
 })

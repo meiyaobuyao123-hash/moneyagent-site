@@ -6,3 +6,12 @@ dialog [role=alert],.pill.off{color:#c22f2a}#extras{padding-top:24px;overflow-wr
 @media(max-width:600px){.mn .dg .ev{padding:0}.loginform code{overflow-wrap:anywhere}}
 
 .release-view{color:#1A56F0;background:none;border:0;padding:0;font:inherit;cursor:pointer}
+
+body[data-page=detail] .l2{white-space:nowrap;font-size:clamp(13px,1.7vw,22px);letter-spacing:0}
+body[data-page=detail] .ac2 button{white-space:nowrap;flex-shrink:0}
+body[data-page=detail] button:disabled{opacity:.65;cursor:not-allowed}
+#extras{max-width:100%;overflow:auto}
+.order-grid{border-spacing:0;background:white;border-radius:18px;width:100%;margin-top:20px}
+.order-grid :is(th,td){text-align:left;padding:16px;border-bottom:1px solid #edeff3;min-width:98px}
+.order-grid td:nth-child(-n+3){max-width:200px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.order-grid th{color:#5a5f6a;font-size:14px;font-weight:500}

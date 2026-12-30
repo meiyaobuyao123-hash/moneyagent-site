@@ -29,8 +29,9 @@ try{
  for(const n of [3,7,...Array.from({length:352},(_,i)=>i+8),365]){
   const i=n===3?0:n===7?1:n===365?3:2
   await p.evaluate(({i,n})=>{
-   if(i===2)document.querySelector('#dn').value=String(n)
-   document.querySelectorAll('[data-option=plans]')[i].click()
+   const quick=document.querySelector('[data-days="'+n+'"]')
+   if(quick)quick.click()
+   else {const box=document.querySelector('#dn');box.value=String(n);box.dispatchEvent(new Event('input'))}
   },{i,n})
   const display=await p.locator('[data-field=sum]').first().textContent()
   const expected=100*Math.round(200*Math.sqrt(n/365))
