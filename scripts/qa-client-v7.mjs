@@ -4,6 +4,7 @@ import {build} from 'esbuild'
 import fs from 'node:fs'
 import path from 'node:path'
 import assert from 'node:assert/strict'
+const heavy=process.argv.includes('--stress')
 const dir=process.env.D
 const base=dir+'/frontend',pin=process.env.QA_UI_DIR||dir+'/.build/resources/trading/pinned'
 const gate=(await build({entryPoints:[base+'/entitlement.ts'],write:false,format:'iife',globalName:'gate',bundle:true,platform:'browser'})).outputFiles[0].text
@@ -31,9 +32,14 @@ function mock(mountTradingShell,gate){
  const drafts=[{...strategy,id:'draft-qa',paper:null,state:'待确认',next:'确认后只在模拟盘运行。'},strategy]
  const events=[{n:1,id:strategy.id,stamp:stamp-3700000,msg:'模拟成交 · ETH',seen:true}]
  const paper={balance:{cash:10066,locked:1200,floating:18,available:8866},journal:{total:1,judged:0,items:[{id:'j1',symbol:'BTC',direction:'long',state:'待判定',basis:'价格上穿参考位',start:{price:'98800'},created:ago,due:stamp+86400000,next:'明天核对'}]},limits:{single:500,gross:4000,leverage:3,loss:200,count:8},events:[],fills:[{id:'f1',stamp,strategy:strategy.id,detail:{coin:'ETH',side:'买入',qty:1,price:3300,fee:3,reason:'网格'}}],curve:Array.from({length:5000},(_,n)=>({stamp:stamp-(4999-n)*1200000,total:String(Math.round(Math.sin(n/80)*15+n/78))}))}
+ if(location.search==='?stress'){
+  items.splice(0,items.length,...Array.from({length:30},(_,i)=>({...strategy,id:'grid-'+i,fields:{...fields,symbol:i===2?'LONG'.repeat(18):'ETH'},paper:{...strategy.paper,mark:i===2?0.00001234:3318}})))
+  paper.fills=Array.from({length:500},(_,i)=>({...paper.fills[0],strategy:'grid-'+i%30,id:'f'+i,stamp:stamp-180000*i}))
+ }
  const call=async({op})=>{
   window.bus.push(op)
-  if(op==='events')return {items,events}
+  if(op==='pause'||op==='resume')items[0].state=op==='pause'?'已暂停':'运行中'
+  if(op==='events')return {items:window.emptyQA?[]:structuredClone(items),events}
   if(op==='list')return {items:window.drafts?drafts:[]}
   if(op==='paper')return paper
   if(op==='catalog')return {}
@@ -79,8 +85,65 @@ for(const width of [1440,1180,900,390]){
   }catch(e){err(n,e)}
  }
  try{
-  await p.goto(root+'/index.html')
+  await p.goto(root+'/index.html'+(heavy?'?stress':''))
   await p.locator('.tc-rail').waitFor()
+
+  if(heavy){
+   await nav('策略')
+   await button('交易策略')
+   const rows=p.locator('.ma-watch .ma-list > div:first-child button[aria-pressed]')
+   await rows.nth(29).waitFor({state:'attached'})
+   assert.equal(await rows.count(),30)
+   await p.locator('.v7-curve path').first().waitFor({state:'attached'})
+   assert.equal(await p.locator('.v7-curve path').first().evaluate(x=>x.getAttribute('d').match(/[LM]/g)?.length),5000)
+   const elapsed=await p.evaluate(async()=>{
+    let maximum=0
+    for(let i=0;i<10;i++){
+     const action=[...document.querySelectorAll('.v7-detail button')].find(b=>b.textContent==='查看详情')
+     const start=performance.now()
+     action.click()
+     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+     if(!document.querySelector('.ma-expanded .ma-numbers'))throw Error('Missing details')
+     maximum=Math.max(maximum,performance.now()-start)
+     ;[...document.querySelectorAll('.v7-detail button')].find(b=>b.textContent==='返回策略').click()
+     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+    }
+    return maximum
+   })
+   await button('暂停')
+   await p.getByRole('button',{name:'恢复',exact:true}).waitFor({timeout:4600})
+   await button('恢复')
+   await p.getByRole('button',{name:'暂停',exact:true}).waitFor({timeout:4600})
+   await button('停止并模拟平仓')
+   await p.keyboard.press('Escape')
+   assert.equal(await p.evaluate(()=>window.bus.includes('flatten')),false)
+   await button('停止并模拟平仓')
+   await p.locator('dialog .tc-danger').click()
+   assert.equal(await p.evaluate(()=>window.bus.filter(o=>o==='flatten').length),1)
+   await nav('记录')
+   await button('模拟成交')
+   assert.equal(await p.locator('table[aria-label="模拟成交明细"] tbody tr').count(),500)
+   await nav('设置')
+   await p.locator('.tc-preferences aside').getByText('限额',{exact:true}).click()
+   const slide=p.locator('.ma-settings [type=range]').first()
+   const val=Number(await slide.inputValue())
+   await slide.press('ArrowRight')
+   assert.equal(Number(await slide.inputValue()),val+1)
+   await button('保存限额')
+   await p.getByText('请核对限额变化').waitFor()
+   assert.equal(await p.evaluate(()=>window.bus.includes('limits')),false)
+   await button('确认')
+   assert.equal(await p.evaluate(()=>window.bus.filter(o=>o==='limits').length),1)
+   await p.evaluate(()=>{window.emptyQA=true})
+   await nav('策略')
+   await p.getByText('没有符合条件的策略').waitFor({timeout:4300})
+   const m=await p.evaluate(()=>({width:document.documentElement.scrollWidth,bad:/NaN|Invalid Date|undefined/.test(document.body.innerText)}))
+   result.push({width,elapsed,...m})
+   console.log('30 strategies 500 fills 5000 PnL points; switches max ms',width,elapsed.toFixed(1))
+   if(elapsed>300||m.bad||m.width>width+1)fail.push([width,'stress',elapsed,m])
+   await p.close()
+   continue
+  }
   await snap(1)
   await snap(2,async()=>{await p.evaluate(()=>window.drafts=true);await p.locator('.ma-cards').waitFor({timeout:4500})})
   await snap(3,async()=>p.locator('.ma-tabs button').getByText('运行中 · 1',{exact:true}).click())
@@ -112,5 +175,6 @@ for(const width of [1440,1180,900,390]){
  fs.writeFileSync(dest+'/checks.json',JSON.stringify({result,fail},null,1))
 }
 }finally{await browser.close()}
-assert.equal(result.length,96)
+if(heavy)fs.writeFileSync(dest+'/stress.json',JSON.stringify({result,fail}))
+assert.equal(result.length,heavy?4:96)
 assert.deepEqual(fail,[])
