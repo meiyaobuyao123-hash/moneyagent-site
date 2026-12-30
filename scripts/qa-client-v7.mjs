@@ -1,3 +1,5 @@
+import {inspectText} from './layout-review-v7.mjs'
+const extraWidths=process.argv.includes('--edges')
 // Isolated visual fixtures for the bundled UI. The host bridge never leaves this page.
 import {chromium} from 'playwright'
 import {build} from 'esbuild'
@@ -9,7 +11,8 @@ const dir=process.env.D
 const base=dir+'/frontend',pin=process.env.QA_UI_DIR||dir+'/.build/resources/trading/pinned'
 const gate=(await build({entryPoints:[base+'/entitlement.ts'],write:false,format:'iife',globalName:'gate',bundle:true,platform:'browser'})).outputFiles[0].text
 const compiled=(await build({entryPoints:[pin+'/ui.js'],bundle:true,format:'esm',write:false,platform:'browser',define:{'process.env.NODE_ENV':'"production"'}})).outputFiles[0].text
-const dest='.build/v71/'+(process.env.VIEW_DEST||'client-final')
+assert.ok(!extraWidths || !heavy)
+const dest='.build/v71/'+(extraWidths?'client-wide':process.env.VIEW_DEST||'client-final')
 fs.mkdirSync(dest,{recursive:true})
 const result=[],fail=[]
 const browser=await chromium.launch({channel:'chrome',chromiumSandbox:true})
@@ -50,7 +53,7 @@ function mock(mountTradingShell,gate){
  window.showGate=()=>gate.showLicenseGate()
 }
 try{
-for(const width of [1440,1180,900,390]){
+for(const width of (extraWidths?[768,1920]:[1440,1180,900,390])){
  const p=await browser.newPage({viewport:{width,height:width===1440?900:760},reducedMotion:'reduce',locale:'zh-CN',serviceWorkers:'block'})
  const root='https://mock.invalid'
  let id=0
@@ -80,6 +83,7 @@ for(const width of [1440,1180,900,390]){
    })
    assert.ok(m.title)
    if(m.w>width+1||m.bad||m.over.length)fail.push([width,n,'layout',m])
+   if(extraWidths)m.measured=await inspectText(p)
    result.push({n,width,...m})
    await p.screenshot({path:dest+'/客户端_'+String(n).padStart(2,'0')+'-'+width+'.png',animations:'disabled',timeout:8500})
   }catch(e){err(n,e)}
@@ -176,5 +180,5 @@ for(const width of [1440,1180,900,390]){
 }
 }finally{await browser.close()}
 if(heavy)fs.writeFileSync(dest+'/stress.json',JSON.stringify({result,fail}))
-assert.equal(result.length,heavy?4:96)
+assert.equal(result.length,heavy?4:extraWidths?48:96)
 assert.deepEqual(fail,[])

@@ -1,3 +1,5 @@
+import {inspectText} from './layout-review-v7.mjs'
+const extraWidths=process.argv.includes('--edges')
 import {chromium} from 'playwright'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -6,19 +8,20 @@ const here='.build/v71',actual=fs.readFileSync(here+'/current','utf8'),old=proce
 const url='https://www.ai100trading.cn/moneyagent/'
 const names=['','index','purchase','success','login','recover','licenses','download','terms','privacy','refund','risk','contact','404','mail','activate','500','maintenance']
 const admins=['','overview','list','detail','release','orders','audit','settings','adminlogin']
+assert.ok(!extraWidths || (!live && !old))
 const browser=await chromium.launch({channel:'chrome',chromiumSandbox:true})
 const results=[],fail=[],states=[],links=new Set()
 const record=(key,condition,detail='')=>{if(!condition){fail.push([key,detail]);console.log('FAIL',key,detail)}states.push([key,Boolean(condition)])}
 const cases=['','','purchase','purchase','download','download','recover','recover','login','refund','contact','404','index','overview','list','detail','detail','orders','orders','release','adminlogin']
-const summary=()=>fs.writeFileSync(here+'/'+(live?'online':'site')+'.json',JSON.stringify({results,states,fail,links:[...links]},null,1))
+const summary=()=>fs.writeFileSync(here+'/'+(live?'online':extraWidths?'wide':'site')+'.json',JSON.stringify({results,states,fail,links:[...links]},null,1))
 const fixture={id:'preview',status:'active',suffix:'TEST',mail:'qa@example.invalid',model:'MacBook Pro',version:'0.13.0',order:'DEMO-01',orderId:'DEMO-01',seen:'2026-12-29 11:00',start:'2026-12-20 12:00',until:'2027-12-27 12:00',features:[],history:[{id:'DEMO-01',days:365}]}
 const data={total:2,items:[fixture,{...fixture,id:'two',start:'—',model:'',until:'—'}],attention:[],stats:[2,1,1,1],daily:[{day:'12-01',n:2}],terms:[{label:'一年',n:1},{label:'3 天',n:1}],orders:[{created:'2026-12-02T12:03:04Z',id:'test-01',lic:'preview',state:'pending',amount:20000}],audit:[],releases:[{version:'0.13.0',issued:'2026-12-29T22:00:00Z',scope:'self',approved:false,installs:1}]}
 try{
 for(const variant of (live?['live']:old?['before','after']:['after'])){
 const before=variant==='before',src=before?old:actual
-const dest=here+'/'+variant
+const dest=here+'/'+(extraWidths?'wide':variant)
 fs.mkdirSync(dest,{recursive:true})
-for(const width of [1440,390]){
+for(const width of (extraWidths?[768,1920]:[1440,390])){
  const p=await browser.newPage({viewport:{width,height:900},locale:'zh-CN',reducedMotion:'reduce',serviceWorkers:'block',timezoneId:'Asia/Shanghai'})
  p.setDefaultTimeout(live?10000:2600)
  let current
@@ -47,6 +50,7 @@ for(const width of [1440,390]){
      await document.fonts.ready
      return {name:document.body.dataset.page,text:document.body.innerText.trim().length,hidden:Boolean(document.querySelector('main')?.hidden),overflow:document.documentElement.scrollWidth-innerWidth,preview:!!document.querySelector('#preview'),links:Array.from(document.links).map(a=>a.href)}
     })
+    if(extraWidths)info.measured=await inspectText(p)
     results.push({variant,key,...info,links:info.links.length})
     if(!before){
      record(key+' 页面',info.name===name&&!info.hidden&&info.text>=10&&(admin||info.preview),info.name)
