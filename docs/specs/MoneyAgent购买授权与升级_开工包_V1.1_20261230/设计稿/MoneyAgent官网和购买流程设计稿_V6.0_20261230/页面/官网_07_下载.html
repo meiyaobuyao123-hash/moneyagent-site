@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>下载</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="../素材/字体/字体.css">
+<style>
+body{margin:0;background:#FFFFFF}
+.pg{font-family:'Noto Sans SC Variable','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif;font-size:16px;line-height:1.75;color:#1C1D21;background:#FFFFFF;overflow-x:clip;container:page / inline-size;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+.pg *,.pg{box-sizing:border-box}
+.pg h1,.pg h2,.pg h3,.pg p,.pg ul,.pg ol,.pg dl,.pg dd,.pg figure{margin:0;padding:0}.pg ul,.pg ol{list-style:none}
+.m{font-family:'Noto Sans SC Variable','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif;letter-spacing:.02em}
+a{color:#1A56F0;text-decoration:none}a:hover{text-decoration:underline;text-underline-offset:3px}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid #8FB0FF;outline-offset:3px}
+.w{max-width:1240px;margin-left:auto;margin-right:auto;padding-left:40px;padding-right:40px}
+.h1{font-size:60px;font-weight:600;line-height:1.25}
+.h2{font-size:40px;font-weight:600;line-height:1.35}
+.h3{font-size:24px;font-weight:600;line-height:1.45}
+.h4{font-size:18px;font-weight:600;line-height:1.55}
+.lead{font-size:18px;line-height:1.75;color:#5A5F6A}
+.sub{color:#5A5F6A}.sm{font-size:14px}.xs{font-size:13px;line-height:1.7}
+.bt{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 26px;border:0;border-radius:99px;background-color:#1A56F0;color:#FFFFFF;font-size:16px;font-weight:500;line-height:1.2;white-space:nowrap;transition:background-color .15s}
+.bt:hover{background-color:#1246CC;color:#FFFFFF;text-decoration:none}
+.b2{background-color:#E9EBEF;color:#1C1D21}.b2:hover{background-color:#DDE0E6;color:#1C1D21}
+.b3{background-color:#FCEDEC;color:#C22F2A}.b3:hover{background-color:#F8DDDB;color:#C22F2A}
+.lk{display:inline-flex;align-items:center;min-height:48px;font-size:16px;font-weight:500}
+.in{width:100%;height:56px;padding:0 18px;border:1px solid #C3C7CF;border-radius:14px;background:#FFFFFF;font-size:16px}.in:focus{border-color:#1A56F0}.in::placeholder{color:#8A8F99}
+.ph{padding:0 .3em;border-radius:.24em;background:#ECEEF2;color:#5A5F69;font-weight:500;white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:3px 12px;border-radius:99px;font-size:14px;font-weight:500;white-space:nowrap}
+.nav{position:relative;z-index:5;height:56px;display:flex;align-items:center;justify-content:space-between;gap:20px;font-size:14px}
+.nav a{color:#1C1D21;line-height:44px}.nl{display:flex;gap:38px}.nav .bt{min-height:32px;padding:0 16px;font-size:14px;line-height:1.2;color:#FFFFFF}
+.menu{display:none;position:static}.menu summary,.fq summary{list-style:none;cursor:pointer}.menu summary::-webkit-details-marker,.fq summary::-webkit-details-marker{display:none}
+.ft{background:#F5F6F8;color:#5A5F6A;font-size:13px;line-height:1.7}.ft a{color:#1C1D21;line-height:36px}
+.tk{display:flex;justify-content:space-between;align-items:flex-end;height:14px;overflow:hidden}.tk i{flex:none;width:1px;height:6px;background:#B9BEC8}.tk i:nth-child(5n+1){height:14px}
+.lc{container-type:inline-size;border-radius:26px;background:#0B1220;color:#FFFFFF;text-align:left}.lx{aspect-ratio:1.62;padding:6.6cqw 7cqw 6cqw;display:flex;flex-direction:column;justify-content:space-between}.l1{display:flex;justify-content:space-between;align-items:center;font-size:4.3cqw;font-weight:600}.l1>span:first-child{display:flex;align-items:center;gap:2.6cqw}.l1 svg{width:7cqw}.l0{color:#98A1B3;font-weight:400;font-size:3.4cqw}
+.lt{display:flex;justify-content:space-between;align-items:center;height:15cqw}.lt i{width:.62cqw;height:8cqw;border-radius:1cqw;background:#3B4559}.lt .b{background:#4D82FF}.lt .n{height:15cqw;background:#FFFFFF}.l2{font-size:5.6cqw;font-weight:500;letter-spacing:.02em;white-space:nowrap;line-height:1.3}.l3{display:flex;justify-content:space-between;color:#98A1B3;font-size:3.3cqw;margin-top:1.6cqw;line-height:1.5}
+.only{display:none}.nwd{white-space:nowrap}.so{background:#F5F6F8;border-radius:28px}.cd{background:#FFFFFF;border-radius:24px;padding:12px 28px}
+.h1,.h2,.lead,.h3{text-wrap:balance}.pg p{text-wrap:pretty}
+@container page (max-width:820px){.nwd{white-space:normal}.w{padding-left:22px;padding-right:22px}.h1{font-size:32px;line-height:1.35}.h2{font-size:24px;line-height:1.4}.h3{font-size:18px}.lead{font-size:16px}.nl,.wide{display:none!important}.menu,.only{display:block}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+.rk{display:flex;justify-content:space-between;align-items:center;width:100%}.rk i{flex:none;width:3px;height:62%;border-radius:2px;background:#CDD2DA}.rk .b{background:#1A56F0}.rk .r{background:#C22F2A}.rk .y{background:#E39A2D}.rk .k{background:#1C1D21}.rk .l{background:#E4E7EC}.rk .n{height:100%;background:#1C1D21}.rk .o{visibility:hidden}.rk .t{height:30%}
+.lead,.sub,.nl2 p{text-wrap:pretty}.lbl{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#5A5F6A;margin-top:8px}
+.dl1{display:grid;grid-template-columns:minmax(0,4.6fr) minmax(0,7.4fr);gap:72px;align-items:center;padding-top:44px;padding-bottom:64px}.dm{border-radius:40px;padding:64px 56px 40px!important}.dw{background:#FFFFFF;border:1px solid #DDE0E6;border-radius:18px;overflow:hidden}.db{position:relative;height:44px;display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:1px solid #ECEEF2}.db span{position:absolute;left:0;right:0;text-align:center;font-size:14px;font-weight:500;color:#4A4E57}
+.di{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr) minmax(0,1fr);align-items:center;padding:52px 24px 44px}.di>div:not(.dr2){display:flex;flex-direction:column;align-items:center;gap:16px;font-weight:500}.dr2{display:flex;align-items:center;gap:6px;margin-top:-40px}.dr2 .rk i{background:#1A56F0;animation:go 2.6s linear infinite}.dm figcaption{text-align:center;color:#5A5F6A;font-size:16px;margin-top:26px}
+.dr2 .a0{animation-delay:0.00s}.dr2 .a1{animation-delay:0.11s}.dr2 .a2{animation-delay:0.22s}.dr2 .a3{animation-delay:0.33s}.dr2 .a4{animation-delay:0.44s}.dr2 .a5{animation-delay:0.55s}.dr2 .a6{animation-delay:0.66s}.dr2 .a7{animation-delay:0.77s}.dr2 .a8{animation-delay:0.88s}.dr2 .a9{animation-delay:0.99s}.dr2 .a10{animation-delay:1.10s}.dr2 .a11{animation-delay:1.21s}.dr2 .a12{animation-delay:1.32s}@keyframes go{0%,100%{background-color:#D5E0FC}18%,46%{background-color:#1A56F0}70%{background-color:#D5E0FC}}
+.sp4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px;padding:0 0 72px!important}.sp4>div{border-top:2px solid #1C1D21;padding-top:16px}.sp4 dt{font-size:14px;color:#5A5F6A}.sp4 dd{font-size:24px;font-weight:600;margin-top:4px;white-space:nowrap}.sp4 span:not(.ph){font-size:14px;color:#5A5F6A}
+.up{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px;padding-top:80px;padding-bottom:100px}.v1{font-size:40px;font-weight:600;line-height:1.2}.up ul{margin-top:18px!important}.up li{display:grid;grid-template-columns:148px minmax(0,1fr);gap:16px;padding:14px 0;border-top:1px solid #E2E4E9}.up li b{font-weight:600;white-space:nowrap}.up li span{color:#4A4E57}
+@container page (max-width:820px){.dl1{grid-template-columns:minmax(0,1fr);gap:36px;padding-top:28px;padding-bottom:40px}.dm{padding:22px 16px 20px!important;border-radius:26px}.di{padding:32px 10px 26px}.di>div:not(.dr2)>svg{width:66px;height:66px}.di>div:not(.dr2){font-size:13px;gap:10px}.dr2{margin-top:-26px}.dr2>svg{width:10px}.dr2 .rk i:nth-child(2n){display:none}.dr2 .rk{height:28px!important}.dm figcaption{font-size:14px;margin-top:16px}.sp4{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 18px;padding-bottom:48px!important}.sp4 dd{font-size:18px;white-space:normal}.up{grid-template-columns:minmax(0,1fr);gap:16px;padding-top:52px;padding-bottom:60px}.up li{grid-template-columns:96px minmax(0,1fr)}}
+</style>
+</helmet>
+<div class="pg">
+<header style="background: #FFFFFF; position: relative"><div class="w nav"><a href="官网_01_首页.html" style="display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; text-decoration: none"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true" style="display: block; flex: none; "><rect width="32" height="32" rx="7.6" fill="#0B1220"></rect><path d="M8 9.4h5M8 13.6h9M8 17.8h5M8 22h9" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" fill="none"></path><path d="M25.2 12.2l-5.4 3.4 5.4 3.4z" fill="#4D82FF"></path></svg>MoneyAgent</a><nav class="nl" aria-label="主导航"><a href="官网_01_首页.html">功能</a><a href="官网_01_首页.html">安全</a><a href="官网_01_首页.html">价格</a><a href="官网_07_下载.html">下载</a><a href="官网_01_首页.html">常见问题</a></nav><div style="display: flex; align-items: center; gap: 22px"><a class="wide" href="官网_04_登录或注册.html">我的授权</a><a class="bt" href="官网_02_购买.html">购买</a><details class="menu"><summary style="line-height: 44px; min-width: 36px; text-align: right">菜单</summary><nav aria-label="手机菜单" style="position: absolute; left: 0; right: 0; top: 56px; padding: 8px 22px 24px; background: #FFFFFF; border-bottom: 1px solid #E2E4E9; display: flex; flex-direction: column"><a href="官网_01_首页.html" style="font-size: 24px; font-weight: 600; line-height: 56px">功能</a><a href="官网_01_首页.html" style="font-size: 24px; font-weight: 600; line-height: 56px">安全</a><a href="官网_01_首页.html" style="font-size: 24px; font-weight: 600; line-height: 56px">价格</a><a href="官网_07_下载.html" style="font-size: 24px; font-weight: 600; line-height: 56px">下载</a><a href="官网_01_首页.html" style="font-size: 24px; font-weight: 600; line-height: 56px">常见问题</a><a href="官网_04_登录或注册.html" style="font-size: 24px; font-weight: 600; line-height: 56px">我的授权</a></nav></details></div></div></header>
+<main>
+<div class="w dl1"><div><svg width="84" height="84" viewBox="0 0 32 32" aria-hidden="true" style="display: block; flex: none; "><rect width="32" height="32" rx="7.6" fill="#0B1220"></rect><path d="M8 9.4h5M8 13.6h9M8 17.8h5M8 22h9" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" fill="none"></path><path d="M25.2 12.2l-5.4 3.4 5.4 3.4z" fill="#4D82FF"></path></svg><h1 class="h2" style="font-size: min(60px, 11.6cqw); margin-top: 30px; line-height: 1.1">MoneyAgent<br>for Mac</h1><p class="lead" style="margin-top: 18px">免费下载，使用授权码激活。</p><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 28px; margin-top: 30px"><a class="bt" href="#" style="min-height: 54px; padding: 0 32px; font-size: 18px">下载 1.0.0</a><a class="lk" href="官网_02_购买.html">购买授权码</a></div></div>
+<figure class="so dm"><div class="dw"><div class="db"><i style="width: 12px; height: 12px; border-radius: 99px; background: #FF5F57"></i><i style="width: 12px; height: 12px; border-radius: 99px; background: #FEBC2E"></i><i style="width: 12px; height: 12px; border-radius: 99px; background: #28C840"></i><span>MoneyAgent</span></div><div class="di"><div><svg width="116" height="116" viewBox="0 0 32 32" aria-hidden="true" style="display: block; flex: none; "><rect width="32" height="32" rx="7.6" fill="#0B1220"></rect><path d="M8 9.4h5M8 13.6h9M8 17.8h5M8 22h9" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" fill="none"></path><path d="M25.2 12.2l-5.4 3.4 5.4 3.4z" fill="#4D82FF"></path></svg><span>MoneyAgent</span></div><div class="dr2"><div class="rk" aria-hidden="true" style="height: 40px; "><i class="a0"></i><i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i><i class="a5"></i><i class="a6"></i><i class="a7"></i><i class="a8"></i><i class="a9"></i><i class="a10"></i><i class="a11"></i><i class="a12"></i></div><svg width="16" height="26" viewBox="0 0 16 26" aria-hidden="true"><path d="M3 3l10 10L3 23" fill="none" stroke="#1A56F0" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path></svg></div><div><svg width="132" height="108" viewBox="0 0 132 108" aria-hidden="true"><path d="M4 18A12 12 0 0 1 16 6h28l12 12h60a12 12 0 0 1 12 12v60a12 12 0 0 1-12 12H16A12 12 0 0 1 4 90z" fill="#7FA3F8"></path><path d="M4 38h124v52a12 12 0 0 1-12 12H16A12 12 0 0 1 4 90z" fill="#A9C2FB"></path><g fill="#FFFFFF"><rect x="47" y="51" width="16" height="16" rx="5"></rect><rect x="69" y="51" width="16" height="16" rx="5"></rect><rect x="47" y="73" width="16" height="16" rx="5"></rect><rect x="69" y="73" width="16" height="16" rx="5"></rect></g></svg><span>应用程序</span></div></div></div><figcaption>打开安装包，将 MoneyAgent 拖入“应用程序”，再从“应用程序”中启动</figcaption></figure></div>
+<div class="w"><dl class="sp4"><div><dt>版本</dt><dd>1.0.0</dd><span><span class="ph" data-ph>发布日期待定</span></span></div><div><dt>安装包</dt><dd><span class="ph" data-ph>大小待定</span></dd><span>DMG 文件</span></div><div><dt>芯片</dt><dd>Apple 芯片</dd><span>M1 及以上，不支持 Intel</span></div><div><dt>系统</dt><dd>macOS <span class="ph" data-ph>版本待定</span></dd><span>或更新的版本</span></div></dl></div>
+<section style="border-top: 1px solid #E2E4E9"><div class="w up"><h2 class="h2" style="font-size: min(40px, 9.4cqw)">更新日志</h2><div><p class="v1">1.0.0</p><ul><li><b>首个正式版本</b><span></span></li><li><b>内置策略</b><span>网格、定投、补仓、移动止损与分批执行</span></li><li><b>实时盯盘</b><span>价格、涨跌幅、资金费率、均线等自定义信号</span></li><li><b>模拟盘</b><span>采用真实行情与虚拟资金，与实盘独立</span></li></ul><p class="sub xs" style="margin-top: 24px">安装包校验值：<span class="ph" data-ph>SHA-256 发布后填</span></p></div></div></section>
+</main>
+<footer class="ft"><div class="w" style="padding-top: 34px; padding-bottom: 34px"><p style="padding-bottom: 20px">交易有风险，可能损失全部本金。MoneyAgent 是交易工具软件，不提供投资建议，不托管用户资金。</p><div class="tk" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 32px; padding-top: 10px"><span style="line-height: 36px">© 2027 <span class="ph" data-ph>主体名称</span><span style="display: inline-block; width: 12px"></span><span class="ph" data-ph>备案号</span></span><nav aria-label="页脚" style="display: flex; flex-wrap: wrap; gap: 0 26px"><a href="#">用户协议</a><a href="#">隐私政策</a><a href="#">退款规则</a><a href="#">风险说明</a><a href="#">联系客服</a></nav></div></div></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1510}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
