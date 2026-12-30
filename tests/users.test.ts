@@ -137,3 +137,86 @@ test('未配置商户，按原订单发放、二次验证、重复处理和续�
  a.equal((await z.pool.query('select state from orders where id=$1',[renew.order])).rows[0].state,'refunded')
  a.equal(await z.count('licenses'),1);a.equal(await z.count('mail'),0)
 })
+
+async function localAdmin(t:import('node:test').TestContext,trial=false){
+ const z=await setup()
+ z.s.cfg.experience=trial
+ const app=api(z.s)
+ t.after(async()=>{await app.close();await z.done()})
+ const token=await setupToken(z.s),admin=visitor(app,true),password=id()
+ a.equal((await admin('setup',{token})).code,200)
+ const synthetic=Buffer.from(z.s.v.open('otp',(await z.pool.query('select seed from admins')).rows[0].seed),'base64url')
+ async function nextPin(){
+  // 各请求在独立测试库内模拟下一段动态码周期，不改变产品限额。
+  await z.pool.query('update admins set last_step=null')
+  return totp(synthetic,Math.floor(Date.now()/30000))
+ }
+ a.equal((await admin('setup',{token,password,pin:await nextPin()})).code,200)
+ const action=async(action:string,extra:Record<string,unknown>)=>admin('action',{action,reason:'本地验收',pin:await nextPin(),...extra})
+ return {...z,app,admin,password,nextPin,action}
+}
+test('独立后台会话重新登录、停用恢复和模块修改留下审计',async t=>{
+ const {app,s,pool,to,count,action,nextPin,password}=await localAdmin(t)
+ const admin=visitor(app,true)
+ a.equal((await admin('login',{password:'unrelated',pin:await nextPin()})).code,403)
+ a.equal((await admin('login',{password,pin:await nextPin()})).code,200)
+ a.equal((await admin('dashboard')).code,200)
+ a.equal((await admin('logout',{})).code,200)
+ a.equal((await admin('dashboard')).code,401)
+ const {lic}=await s.transaction(c=>s.provision(c,to))
+ const row=async()=>(await pool.query('select status,features,seq from licenses where id=$1',[lic])).rows[0]
+ const start=Number((await row()).seq)
+ a.equal((await action('disable',{id:lic})).code,200)
+ a.equal((await row()).status,'disabled')
+ a.equal((await action('restore',{id:lic})).code,200)
+ a.equal((await row()).status,'active')
+ a.equal((await action('features',{id:lic,features:['unexpected']})).code,400)
+ a.equal((await action('features',{id:lic,features:['cn_stock']})).code,200)
+ a.deepEqual((await row()).features,['cn_stock'])
+ a.ok(Number((await row()).seq)>start)
+ a.equal(await count('audit'),3)
+})
+test('邮件更换和补寄不换码，重置后旧码作废，审计不存码',async t=>{
+ const {s,pool,to,count,action}=await localAdmin(t)
+ const {lic}=await s.transaction(c=>s.provision(c,to))
+ const current=async()=>(await pool.query('select code_hash,email_hash from licenses where id=$1',[lic])).rows[0]
+ const old=await current(),email='new'+'@'+'example.invalid'
+ a.equal((await action('email',{email,id:lic})).code,200)
+ a.equal((await current()).email_hash,s.emailId(email))
+ a.equal((await action('resend',{id:lic})).code,200)
+ a.ok((await current()).code_hash===old.code_hash)
+ a.equal((await action('rotate',{id:lic})).code,200)
+ a.ok((await current()).code_hash!==old.code_hash)
+ a.equal(await count('mail'),4)
+ a.equal(await count('audit'),3)
+ const audit=JSON.stringify((await pool.query('select * from audit')).rows)
+ a.ok(!audit.includes(email)&&!audit.includes(old.code_hash))
+})
+test('后台草稿不能发布未核验的版本，撤回后保持不可下载',async t=>{
+ const {action,pool}=await localAdmin(t)
+ const version='3.0.2'
+ a.equal((await action('draft',{version,notes:'模拟版本',security:true})).code,200)
+ a.equal((await action('publish',{version,scope:'all'})).code,400)
+ a.equal((await action('withdraw',{version})).code,200)
+ a.equal((await pool.query('select scope from releases where version=$1',[version])).rows[0].scope,'withdrawn')
+})
+test('体验服务只允许后台操作，五分钟演示可恢复原始年卡日期',async t=>{
+ const {admin,app,s,pool,checkout}=await localAdmin(t,true)
+ const stranger=visitor(app,true)
+ for(const path of ['action','trial'])a.equal((await stranger(path,{action:'mail'})).code,401)
+ const {o,p,sig}=await checkout()
+ await s.accept(p,sig)
+ const lic=(await pool.query('select lic from orders where id=$1',[o.order])).rows[0].lic
+ await pool.query('create table if not exists trial_codes(slot text primary key,lic uuid unique references licenses,original timestamptz)')
+ await pool.query("insert into trial_codes(slot,lic) values('annual',$1)",[lic])
+ a.equal((await admin('trial',{action:'expire'})).code,400)
+ await pool.query('update licenses set activated=now() where id=$1',[lic])
+ await s.transaction(c=>s.recalc(c,lic))
+ const deadline=async()=>+(await pool.query('select expires_at from licenses where id=$1',[lic])).rows[0].expires_at
+ const before=await deadline()
+ a.equal((await admin('trial',{action:'expire'})).code,200)
+ a.ok(Math.abs(await deadline()-Date.now()-300000)<5000)
+ a.equal((await admin('trial',{action:'restore'})).code,200)
+ a.equal(await deadline(),before)
+ a.ok(Array.isArray((await admin('trial',{action:'mail'})).body.messages))
+})
