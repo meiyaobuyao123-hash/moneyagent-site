@@ -36,6 +36,39 @@ function device(op:string,code?:string,conflict=false,time?:number){
  if(conflict)assert.match(result.error,/其他设备/)
  return result
 }
+async function barrier(event:string){
+ if(process.argv[3]!=='--supervised')return
+ console.log('SYNC',event,dir.slice(root.length+1))
+ await new Promise<void>((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(Error('test host timed out')),110000)
+  const stop=()=>{clearTimeout(timer);process.stdin.pause();process.stdin.off('end',end)}
+  function end(){stop();reject(Error('test host stopped'))}
+  process.stdin.once('end',end)
+  process.stdin.resume()
+  process.stdin.once('data',chunk=>{stop();if(String(chunk)==='next\n')resolve();else reject(Error('invalid test control'))})
+ })
+}
+async function verifyGuestPrivacy(code:string){
+ // A separate browser with no login cookies and only the already bound test code.
+ const owner = new Map(jar)
+ const order = (await req('receipt')).id
+ assert.ok(order)
+ jar.clear()
+ try{
+  const summary=await req('renew-info',{code})
+  assert.deepEqual(Object.keys(summary).sort(),['suffix','until'])
+  assert.ok(summary.suffix?.length===4 && typeof summary.until==='string')
+  await assert.rejects(req('licenses'),/licenses status 401/)
+  await assert.rejects(req('refund',{order,code}),/refund status 400/)
+  await assert.rejects(req('refund',{order,txn:code}),/refund status 400/)
+  const q=await db.query('select refund_request is null as untouched from orders where id=$1',[order])
+  assert.ok(q.rowCount===1 && q.rows[0].untouched)
+  console.log('PASS guest renewal omits identity, account inaccessible and refund denied')
+ }finally{
+  jar.clear()
+  for(const [key,value] of owner)jar.set(key,value)
+ }
+}
 async function pay(code?:string){
  const price=await req('quote',{kind:'year',days:365})
  await req('orders',{mode:code?'renew':'buy',consent:true,chip:'apple',...price,code})
@@ -61,6 +94,7 @@ try{
  const active=device('activate',code)
  assert.equal(active.state,'ACTIVE')
  console.log('PASS 3 packaged activation helper')
+ await barrier('active')
  const mutate=async(seconds:number)=>{
   const result=await db.query("update licenses set expires_at=now()+$1*interval '1 second' where id=$2 and tester and not exists(select 1 from trial_codes where lic=$2)",[seconds,items[0].id])
   assert.equal(result.rowCount,1)
@@ -84,10 +118,14 @@ try{
  assert.equal((await mutate(-10)).state,'EXPIRED_WINDDOWN')
  console.log('PASS two synthetic cached copies cannot erase observed expiry')
  console.log('PASS 8 persisted deadline boundary, clock rollback')
+ await barrier('expired')
  await pay(code)
  const renewed=device('check')
  assert.ok(renewed.online&&renewed.state==='ACTIVE'&&renewed.deadline>active.deadline)
  console.log('PASS 9 same account renewal and revalidation')
+ await barrier('renewed')
+ if(process.argv[3]==='--supervised')process.stdin.destroy()
+ await verifyGuestPrivacy(code)
  device('activate',code,true)
  console.log('PASS 12 denial on a second synthetic device')
 }finally{await db.end()}
