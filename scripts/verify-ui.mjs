@@ -11,7 +11,7 @@ try{
   if(url.origin!=='https://review.invalid'){errors.push('external');return r.abort()}
   const path=url.pathname
   if(path==='/admin/api/dashboard')return r.fulfill({json:{items:[],releases:[],orders:[],audit:[]}})
-  if(path==='/api/licenses')return r.fulfill({json:{mail:'合成',items:[{until:'2030-01-01'}, {until:null}].map((x,i)=>({...x,status:'active',suffix:'TEST',id:'unit'+i,model:'Mac',left:3}))}})
+  if(path==='/api/licenses')return r.fulfill({json:{mail:'合成',items:[{until:'2030-01-01'}, {until:null}].map((x,i)=>({...x,history:[],status:'active',suffix:'TEST',id:'unit'+i,model:'Mac',left:3}))}})
   if(!/^\/(admin\/)?[a-z0-9]+\.(js|html|css)$/.test(path))return r.fulfill({status:404})
   await r.fulfill({path:'dist'+path})
  })
@@ -25,15 +25,12 @@ try{
   assert.equal(await p.locator('.stp button').nth(i).getAttribute('aria-pressed'),'true')
  }
  await p.goto('https://review.invalid/licenses.html')
- await p.waitForSelector('.lg3:not([hidden])')
- assert.equal(await p.locator('.lg3').count(),2)
- assert.equal(await p.locator('.lg3 .pe:visible').count(),1)
- await p.goto('https://review.invalid/purchase.html')
- await p.locator('#mail').fill('user'+'@'+'gmial.com')
- await p.waitForFunction(()=>document.querySelector('[data-error]').textContent.includes('域名'))
- await p.getByRole('button',{name:'去付款',exact:true}).click()
- await p.waitForSelector('#copy-link')
- assert.ok((await p.locator('[data-error]').textContent()).includes('电脑'))
+ await p.waitForSelector('.license-item')
+ assert.equal(await p.locator('.license-item').count(),2)
+ assert.equal(await p.getByText('显示授权码').count(),2)
+ await p.goto('https://review.invalid/login.html')
+ await p.locator('#em').fill('user'+'@'+'gmial.com')
+ await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('域名'))
  for(const key of ['404','500','maintenance','terms','privacy','refund','risk','admin/adminlogin','admin/orders','admin/audit','admin/settings']){
   await p.goto('https://review.invalid/'+key+'.html')
   await p.locator('main').first().waitFor({state:'visible'})
@@ -49,5 +46,5 @@ try{
  assert.ok(!await menu.evaluate(n=>n.open))
  console.log('7 public pages, 4 admin pages and mobile menu OK')
  assert.deepEqual(errors,[])
- console.log('4 scopes, permanent license, two cards, mobile fallback, email hint OK')
+ console.log('4 scopes, two cards, email hint OK')
 }finally{await b.close()}

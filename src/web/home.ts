@@ -23,18 +23,29 @@ export function home(){
  const reduce=matchMedia('(prefers-reduced-motion:reduce)'),visible=new Set<Element>()
  const observer=new IntersectionObserver(entries=>entries.forEach(e=>e.isIntersecting?visible.add(e.target):visible.delete(e.target)))
  observer.observe(sim);observer.observe(app)
- const line='BTC 最近一直在 42000 到 50000 之间震荡，用 1000u 开个网格'
- function typeText(t:number){
-  const stage=t<5?'2':t<11?'3':t<15.6?'1':'2',n=stage==='1'?Math.floor((t-11.8)/.07):0
-  if(app.dataset.s!==stage)app.dataset.s=stage
-  const value=n>0?line.slice(0,n):'输入问题或交易想法'
-  if(type.textContent!==value)type.textContent=value
-  type.classList.toggle('on',n>0)
+ const tabs=Array.from(document.querySelectorAll<HTMLButtonElement>('[role=tab]'))
+ let active=0,paused=false
+ function select(i:number){
+  active=i
+  tabs.forEach((t,j)=>{t.classList.toggle('on',j===i);t.setAttribute('aria-selected',String(i===j))})
+  app.dataset.s=String(i)
  }
- reduce.addEventListener('change',()=>{if(reduce.matches)typeText(0)})
+ tabs.forEach((t,i)=>t.onclick=()=>{paused=true;select(i)})
+ const words=['资产规划','行情分析','策略生成','模拟盘','实时盯盘','自动执行']
+ const label=document.querySelector<HTMLElement>('.fl5'),bars=document.querySelector<HTMLElement>('.ff')
+ if(bars)observer.observe(bars)
+ let frame=0
+ function wave(){
+  if(!bars||!label||!visible.has(bars))return
+  if(!bars.children.length)bars.replaceChildren(...Array.from({length:84},()=>document.createElement('i')))
+  label.textContent=words[Math.floor(frame/68)%6]
+  Array.from(bars.children).forEach((v,j)=>{(v as HTMLElement).style.height=(12+68*Math.abs(Math.sin(j*.16+frame*.04))*Math.sin(Math.PI*j/84))+'%'})
+  frame++
+ }
+ select(0)
  setInterval(()=>{
   if(reduce.matches||document.hidden)return
-  if(visible.has(app)){elapsed=(elapsed+.05)%17;typeText(elapsed)}
+  wave();if(!paused&&visible.has(app)&&(elapsed+=.05)>5){elapsed=0;select((active+1)%6)}
   if(auto&&visible.has(sim)){gt+=.022;if(gt>60){gt=0;grid=new Grid()}draw(grid.move(path(gt)))}
  },50)
 }

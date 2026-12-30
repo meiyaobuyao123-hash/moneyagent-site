@@ -36,9 +36,33 @@
     "caught": true
   },
   {
-    "category": "解绑次数",
-    "test": "guard",
-    "name": "事务中间",
+    "category": "激活次数",
+    "test": "users",
+    "name": "激活失败",
+    "caught": true
+  },
+  {
+    "category": "验证码次数",
+    "test": "users",
+    "name": "邮箱一次性",
+    "caught": true
+  },
+  {
+    "category": "到期",
+    "test": "core",
+    "name": "状态穷举",
+    "caught": true
+  },
+  {
+    "category": "固定设备",
+    "test": "store",
+    "name": "并发激活",
+    "caught": true
+  },
+  {
+    "category": "退款",
+    "test": "terms",
+    "name": "4.4",
     "caught": true
   },
   {

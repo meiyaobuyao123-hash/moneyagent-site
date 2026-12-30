@@ -4,7 +4,7 @@ import {generateKeyPairSync} from 'node:crypto'
 import {ticket,validate,skew,policy,state,day,device,id,type Status} from '../src/core.ts'
 // 合成客户端。硬件由测试夹具独立给出，拷贝整个本地状态也不能改变它。
 const epoch=Date.UTC(2026,11,29),issuer=generateKeyPairSync('ed25519'),keys=new Map([['fixture',issuer.publicKey]])
-const claims={kid:'fixture',lic:id(),pk:id(),dev:device('machine-A'),nonce:id(),seq:1,status:'active' as Status,features:[],min_safe_version:'1.0.0',upgrade_until:null}
+const claims={kid:'fixture',lic:id(),pk:id(),dev:device('machine-A'),nonce:id(),seq:1,status:'active' as Status,features:[],min_safe_version:'1.0.0',expires_at:null}
 const issue=(fields=claims,now=epoch)=>ticket(fields,issuer.privateKey,now)
 const initial=issue()
 type RecordFile={proof:typeof initial, floor:number,seq:number}
@@ -18,7 +18,7 @@ function client(hw='machine-A',saved:RecordFile={proof:initial,floor:epoch,seq:1
   const p=validate(local.proof,keys,{...claims,seq:local.seq,nonce:JSON.parse(Buffer.from(local.proof.data,'base64url').toString()).nonce})
   const clock=skew(now,local.floor)
   if(!clock)local.floor=Math.max(local.floor,now)
-  return state({damaged:false,valid:true,same:p.dev===device(hw),status:p.status,exposure:false,release:'2026-12-29',until:null,security:false,clock,offlineDays:Math.floor((now-1000*p.iat)/day),permanent:false,unsafe:false})
+  return state({damaged:false,valid:true,same:p.dev===device(hw),status:p.status,exposure:false,now:100,expiresAt:null,clock,offlineDays:Math.floor((now-1000*p.iat)/day),permanent:false,unsafe:false})
  }
  return {local,receive,read}
 }
@@ -37,7 +37,7 @@ test('G23 拷贝全部合成文件换机，旧机不受影响',()=>{
  a.equal(b.read(epoch),'OTHER_MAC');a.equal(policy(b.read(epoch)).risk,false)
  a.equal(a1.read(epoch),'ACTIVE')
 })
-test('C、F、G26–28 误调恢复、断网 48 小时重连、解绑后旧机离线第 31 天',()=>{
+test('C、F、G26–28 误调恢复、断网 48 小时重连、停用后旧机离线第 31 天',()=>{
  const c=client()
  a.equal(c.read(epoch-600001),'CLOCK')
  a.equal(c.read(epoch+400*day),'STALE');a.equal(c.read(epoch),'CLOCK')
@@ -47,9 +47,9 @@ test('C、F、G26–28 误调恢复、断网 48 小时重连、解绑后旧机�
  const n=id()
  c.receive(issue({...claims,nonce:n,seq:2},epoch+2*day),n)
  const offline=client('machine-A',c.local)
- c.receive(issue({...claims,status:'unbound',seq:3},epoch+2*day),claims.nonce)
+ c.receive(issue({...claims,status:'disabled',seq:3},epoch+2*day),claims.nonce)
  a.equal(c.read(epoch+2*day),'ENDED')
- for(const [d,label] of [[0,'ACTIVE'],[19,'ACTIVE'],[20,'OFFLINE_NOTICE'],[30,'STALE'],[31,'STALE'],[400,'STALE']] as const){
+ for(const [d,label] of [[0,'ACTIVE'],[19,'ACTIVE'],[20,'ACTIVE'],[30,'STALE'],[31,'STALE'],[400,'STALE']] as const){
   const s=offline.read(epoch+(2+d)*day)
   a.equal(s,label);a.equal(policy(s).risk,d<30);a.equal(policy(s).protect,true)
  }

@@ -37,28 +37,24 @@ try{
   }
   throw Error('tab '+selector)
  }
- await tab('#mail');await page.keyboard.type(to)
+
+ await page.waitForFunction(()=>document.querySelector('[data-option=plans].on'))
  await tab('#ok');await page.keyboard.press('Space')
  await tab('[data-act=go]');await page.keyboard.press('Enter')
- await page.waitForSelector('[data-qr] button');await tab('[data-qr] button');await page.keyboard.press('Enter')
+ await page.waitForSelector('[data-act=paid]:visible')
+ await tab('[data-act=paid]');await page.keyboard.press('Enter')
  await page.waitForURL('**/success')
- await page.waitForSelector('[data-field=code]')
- const code=await page.locator('[data-field=code]').first().textContent()
- await page.locator('[data-act=resend-receipt]').press('Enter')
- await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('已安排重新发送'))
- await client().act(code)
- console.log('keyboard purchase, activation ok')
- await page.goto('https://localhost/login')
- await tab('#em');await page.keyboard.type(to);await page.keyboard.press('Enter')
- await page.waitForSelector('#otp')
+ await page.waitForSelector('main:not([hidden])')
+ assert.equal((await page.locator('[data-field=code]').textContent()).length,22)
+ await tab('#em');await page.keyboard.type(to)
+ await tab('[data-act=send]');await page.keyboard.press('Enter')
+ await page.waitForSelector('#otp:visible')
  let pin=''
- while(await deliver(s,async m=>{if(m.type==='登录验证码')pin=m.info.pin})){}
- await page.keyboard.type(pin);await page.keyboard.press('Enter')
- await page.waitForURL('**/licenses');await page.waitForSelector('.lg3:not([hidden])')
- await tab('[data-act=ask]');await page.keyboard.press('Enter')
- await tab('[data-act=unbind]');await page.keyboard.press('Enter')
- await page.waitForFunction(()=>document.querySelector('.lg3:not([hidden]) [data-act=ask]')?.hasAttribute('hidden'))
- assert.equal(errors.length,0)
- console.log('keyboard email login, device unbind ok')
-} catch(e){console.log('failure',e.name, new URL(page.url()).pathname,errors.slice(0,2),e.stack?.split('\n').filter(v=>v.includes('flow.')).at(-1));process.exitCode=1}
-finally{await browser.close();await app.close();await done()}
+ while(await deliver(s,async m=>{if(m.info.pin)pin=m.info.pin})){}
+ assert.equal(pin.length,6)
+ await page.keyboard.type(pin)
+ await tab('[data-act=save]');await page.keyboard.press('Enter')
+ await page.waitForSelector('[data-view=c]:not([hidden])')
+ assert.deepEqual(errors,[])
+ console.log('PASS keyboard purchase, activation code, account')
+}finally{await browser.close();await app.close();await done()}

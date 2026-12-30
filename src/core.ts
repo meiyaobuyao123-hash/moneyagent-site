@@ -47,12 +47,12 @@ export function publicKey(raw:string){
  if(!/^[\w-]{43}$/.test(raw)||Buffer.from(raw,'base64url').toString('base64url')!==raw)throw Error('设备公钥格式不正确')
  return createPublicKey({key:{kty:'OKP',crv:'Ed25519',x:raw},format:'jwk'})
 }
-export type Status='active'|'unbound'|'refunded'|'disabled'
-export type Lease={v:1,lic:string,dev:string,pk:string,seq:number,iat:number,exp:number|null,status:Status,upgrade_until:string|null,features:string[],min_safe_version:string,kid:string,nonce:string}
+export type Status='active'|'refunded'|'disabled'
+export type Lease={v:2,lic:string,dev:string,pk:string,seq:number,iat:number,exp:number|null,status:Status,expires_at:number|null,features:string[],min_safe_version:string,kid:string,nonce:string}
 export const requestBytes=(path:string,time:number,nonce:string,body:object)=>Buffer.from(['moneyagent-request-v1',path,time,nonce,sha(JSON.stringify(body))].join('\n'))
 const bytes=(raw:Buffer)=>Buffer.concat([Buffer.from('moneyagent-lease-v1\n'),raw])
 export function ticket(c:Omit<Lease,'v'|'exp'|'iat'>,key:KeyObject,now:number,permanent=false){
- const iat=Math.floor(now/1000),data:Lease={v:1,...c,iat,exp:permanent?null:iat+2592000}
+ const iat=Math.floor(now/1000),data:Lease={v:2,...c,iat,exp:permanent?null:iat+2592000}
  const raw=Buffer.from(JSON.stringify(data))
  return {kid:data.kid,data:raw.toString('base64url'),sig:sign(null,bytes(raw),key).toString('base64url')}
 }
@@ -65,7 +65,7 @@ export function validate(t:ReturnType<typeof ticket>,keys:Map<string,KeyObject>,
  const k=keys.get(t.kid)
  if(!k)throw Error('无法验证通行证')
  const x:Lease=unpack(t.data,t.sig,k)
- if(x.v!==1||x.kid!==t.kid||x.nonce!==expect.nonce||x.lic!==expect.lic||x.dev!==expect.dev||x.pk!==expect.pk||!Number.isSafeInteger(x.seq)||x.seq<expect.seq||!Number.isSafeInteger(x.iat)||(x.exp!==null&&x.exp!==x.iat+2592000)||!['active','unbound','refunded','disabled'].includes(x.status)||!Array.isArray(x.features))throw Error('无法验证通行证')
+ if(x.v!==2||x.kid!==t.kid||x.nonce!==expect.nonce||x.lic!==expect.lic||x.dev!==expect.dev||x.pk!==expect.pk||!Number.isSafeInteger(x.seq)||x.seq<expect.seq||!Number.isSafeInteger(x.iat)||(x.exp!==null&&x.exp!==x.iat+2592000)||!['active','refunded','disabled'].includes(x.status)||(x.expires_at!==null&&(!Number.isSafeInteger(x.expires_at)||x.expires_at<0))||!Array.isArray(x.features)||!x.features.every(f=>['binance','cn_stock','futu'].includes(f)))throw Error('无法验证通行证')
  return x
 }
 export const cnDay=(ms:number)=>new Date(ms+8*3600000).toISOString().slice(0,10)
@@ -74,23 +74,22 @@ export function nextYear(today:string,last:string){
  const y=Number(base.slice(0,4))+1
  return String(y)+(base.endsWith('-02-29')?'-02-28':base.slice(4))
 }
-export type State={damaged:boolean,valid:boolean,same:boolean,status:Status,exposure:boolean|null,release:string,until:string|null,security:boolean,clock:boolean,offlineDays:number,permanent:boolean,unsafe:boolean}
+export type State={damaged:boolean,valid:boolean,same:boolean,status:Status,exposure:boolean|null,now:number,expiresAt:number|null,clock:boolean,offlineDays:number,permanent:boolean,unsafe:boolean}
 export function state(p:State){
  if(p.damaged)return 'DAMAGED'
  if(!p.valid)return 'UNACTIVATED'
  if(!p.same)return 'OTHER_MAC'
  if(p.status!=='active')return p.exposure!==false?'WINDDOWN':'ENDED'
- if(!p.security&&p.until!==null&&p.release>p.until)return 'VERSION_NOT_COVERED'
+ if(p.expiresAt!==null&&p.now>=p.expiresAt)return p.exposure!==false?'EXPIRED_WINDDOWN':'EXPIRED'
  if(p.clock)return 'CLOCK'
  if(!p.permanent&&p.offlineDays>=30)return 'STALE'
  if(p.unsafe)return 'UNSAFE'
- if(!p.permanent&&p.offlineDays>=20)return 'OFFLINE_NOTICE'
  return 'ACTIVE'
 }
 export function policy(x:ReturnType<typeof state>){
- const risk=x==='ACTIVE'||x==='OFFLINE_NOTICE'
+ const risk=x==='ACTIVE'
  const view=risk||x==='STALE'||x==='CLOCK'||x==='UNSAFE'
- return {risk,view,protect:view||x==='WINDDOWN'}
+ return {risk,view,protect:view||x==='WINDDOWN'||x==='EXPIRED_WINDDOWN'}
 }
 export const skew=(now:number,floor:number)=>now<floor-600000
 export function exposure(fromAgent:boolean,paper:boolean,open:boolean|null){return !paper&&fromAgent&&open!==false}

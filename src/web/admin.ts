@@ -16,14 +16,18 @@ const row=(base:HTMLElement,...values:(string|HTMLElement)[])=>{
  for(const v of values){if(typeof v==='string'){const s=document.createElement('span');s.textContent=v;line.append(s)}else line.append(v)}
  base.append(line)
 }
-const names:Record<string,string>={grant:'确认收款并发放授权',issue:'手动发放授权码',resend:'重新发送授权码',unbind:'代用户解绑',extend:'延长更新有效期',email:'修改邮箱',rotate:'更换授权码',refund:'退款',disable:'停用',restore:'恢复',features:'开关模块',publish:'发布',withdraw:'撤回版本',draft:'保存草稿'}
+const names:Record<string,string>={grant:'确认收款并发放授权',issue:'手动发放授权码',resend:'重新发送授权码',email:'修改邮箱',rotate:'更换授权码',refund:'退款',disable:'停用',restore:'恢复',features:'开关模块',publish:'发布',withdraw:'撤回版本',draft:'保存草稿'}
 function operation(action:string,ref?:string,extra:Record<string,any>={}){
  const dialog=document.createElement('dialog'),f=document.createElement('form')
  const h=document.createElement('h2');h.textContent=names[action];f.append(h)
  if(['issue','email'].includes(action))input(f,'邮箱','email','email')
  if(action==='issue')input(f,'收款金额（分，可空）','amount','number',false).min='0'
  if(action==='features')for(const k of ['binance','cn_stock','futu'])input(f,k,k,'checkbox',false).checked=extra.features.includes(k)
- if(action==='unbind'){const p=document.createElement('p');p.textContent='先处理这台 Mac 上的持仓。电脑丢失时请立即到交易所删除对应的 API Key。';f.append(p)}
+ if(action==='grant'){
+  input(f,'收款渠道（alipay 或 wechat）','method')
+  input(f,'交易单号','txn')
+  input(f,'实收金额（分）','amount','number').min='1'
+ }
  if(['draft','publish'].includes(action))input(f,'版本号','version').value=extra.version
  input(f,'原因或备注，请勿填写敏感信息','reason')
  input(f,'新的动态验证码','pin').inputMode='numeric'
@@ -102,7 +106,7 @@ function render(d:any){
   const tpl=el('tbody tr'),body=el('tbody'),query=el<HTMLInputElement>('main input')
   let start=0,filter='全部'
   const renderList=()=>{
-   const found=items.map(item=>({...item,label:item.status!=='active'?'已停用':!item.model?'未激活':Date.now()-Date.parse(item.seen)>20*86400000?'长期离线':'正常'})).filter(item=>(filter==='全部'||item.label===filter)&&[item.suffix,item.mail,item.model,item.orderId].join(' ').toLowerCase().includes(query.value.toLowerCase()))
+   const found=items.map(item=>({...item,label:item.status!=='active'?'已停用':!item.model?'未激活':Date.parse(item.until.replace(' ','T')+':00+08:00')<=Date.now()?'已到期':Date.now()-Date.parse(item.seen)>20*86400000?'长期离线':'正常'})).filter(item=>(filter==='全部'||item.label===filter)&&[item.suffix,item.mail,item.model,item.orderId].join(' ').toLowerCase().includes(query.value.toLowerCase()))
    body.replaceChildren()
    for(const l of found.slice(start,start+6)){
     const tr=tpl.cloneNode(true) as HTMLElement
@@ -128,8 +132,8 @@ function render(d:any){
   const l=items.find(i=>i.id===selected)
   if(!l){main.textContent='没有找到授权，请返回授权列表。';return}
   text('.l2','MA-••••-••••-••••-'+l.suffix);text('.l0',l.status==='active'?'正常':'已停用')
-  text('.l3 span',l.model||'—');text('.l3 span:last-child',l.until?'更新到 '+l.until:'永久')
-  all('dl dd').forEach((x,i)=>x.textContent=[l.mail,l.order,l.version||'—','365 天内已用 '+(3-l.left)+' 次，剩余 '+l.left+' 次'][i])
+  text('.l3 span',l.model||'—');text('.l3 span:last-child',l.until?'到期时间 '+l.until:'永久')
+  all('dl dd').forEach((x,i)=>x.textContent=[l.mail,l.order,l.version||'—',l.start][i])
   const log=el('.ev');log.replaceChildren()
   for(const e of d.audit.filter((q:any)=>q.ref===l.id)){
    const li=document.createElement('li'),a=document.createElement('b'),b=document.createElement('span')
@@ -137,7 +141,7 @@ function render(d:any){
    li.append(a,b);log.append(li)
   }
   const section=el('.dg>section')
-  all('.ac2 button',section).forEach((b,i)=>{const act=['resend','unbind','extend','email','rotate','refund'][i]
+  all('.ac2 button',section).forEach((b,i)=>{const act=['resend','email','rotate','refund'][i];if(!act){b.remove();return} b.textContent=names[act]
    b.onclick=()=>{
     if(act==='refund'){location.assign('/admin/orders?lic='+l.id);return}
     operation(act,l.id)
@@ -180,10 +184,24 @@ function render(d:any){
  }
  if(page==='orders'){
   const lic=new URL(location.href).searchParams.get('lic')
-  for(const o of d.orders.filter((o:any)=>!lic||o.lic===lic))row(el('#extras'),beijing(o.created)+' · '+o.id+' · '+(o.mail||'')+(o.renew?' 续费':''),({pending:'待付款',issued:'已发码',refunded:'已退款',expired:'已过期',review:'待人工处理',paid:'已付款'} as any)[o.state],'¥'+(o.amount/100).toFixed(2),o.channel==='manual'?(o.state==='pending'?button('确认收款并发放授权',()=>operation('grant',o.id)):''):o.state==='issued'?button('退款',()=>operation('refund',o.id)):'')
+  for(const o of d.orders.filter((o:any)=>!lic||o.lic===lic))row(el('#extras'),beijing(o.created)+' · '+o.id+' · '+(o.txn||'')+(o.renew?' 续费':''),({pending:'待付款',issued:'已发码',refunded:'已退款',expired:'已过期',review:'待人工处理',paid:'已付款'} as any)[o.state],'¥'+(o.amount/100).toFixed(2),o.channel==='manual'?(o.state==='pending'?button('确认收款并发放授权',()=>operation('grant',o.id)):''):o.state==='issued'&&o.refund_request?button('退款',()=>operation('refund',o.id)):'')
  }
  if(page==='audit')for(const a of d.audit)row(el('#extras'),beijing(a.at),names[a.action]||a.action,a.reason)
  if(page==='settings')row(el('#extras'),'闲置 30 分钟后自动退出',button('退出登录',async()=>{await api('logout',{});location.replace('/admin/adminlogin')}))
 }
 if(page==='adminlogin')login().catch(notice)
-else api('dashboard').then(d=>{render(d);main.hidden=false}).catch(e=>{if(e.message.includes('登录'))location.replace('/admin/adminlogin');else notice(e)})
+else api('dashboard').then(d=>{render(d);main.hidden=false;if(d.experience)trial()}).catch(e=>{if(e.message.includes('登录'))location.replace('/admin/adminlogin');else notice(e)})
+
+function trial(){
+ const card=document.createElement('section'),output=document.createElement('pre')
+ const title=document.createElement('h2');title.textContent='本机体验面板'
+ card.append(title)
+ for(const [cmd,name] of [['expire','年卡 5 分钟后到期'],['restore','恢复年卡时长'],['mail','查看模拟收件箱']]){
+  card.append(button(name,async()=>{
+   try{const result=await api('trial',{action:cmd})
+    output.textContent=result.messages?.map((m:any)=>[m.type,m.to,...Object.values(m.fields)].join('　')).join('\n')??'已完成，请在客户端立即核对。'
+   }catch(e){notice(e)}
+  }))
+ }
+ card.append(output);main.prepend(card)
+}

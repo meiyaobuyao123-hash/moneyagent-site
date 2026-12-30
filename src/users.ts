@@ -1,3 +1,4 @@
+import {bj,rules} from './terms.ts'
 import {randomInt,randomBytes,randomUUID,createHmac,argon2} from 'node:crypto'
 import type {FastifyInstance,FastifyRequest,FastifyReply} from 'fastify'
 import {setTimeout as wait} from 'node:timers/promises'
@@ -33,10 +34,10 @@ export function users(app:FastifyInstance,s:Store){
   rep.setCookie(sessionKey,key,{path:'/',httpOnly:true,secure:true,sameSite:'lax',maxAge:admin?undefined:duration})
   return {ok:true}
  }
- const session=async(c:Tx,r:FastifyRequest,admin=false,recent=false)=>{
+ const session=async(c:Tx,r:FastifyRequest,admin=false)=>{
   const x=await one(c,"select *,now()-verified<interval '10 minutes' as fresh from sessions where id=$1 and admin=$2 and expires>now() for update",[token(r),admin])
   check(x,'请登录后再试。',401)
-  if(recent)check(x.fresh,'请重新验证邮箱，再在 10 分钟内解绑。',401)
+
   if(admin)await c.query("update sessions set expires=now()+interval '30 minutes' where id=$1",[x.id])
   return x.owner
  }
@@ -67,33 +68,39 @@ export function users(app:FastifyInstance,s:Store){
     await c.query('update pins set tries=tries+1 where owner=$1',[owner]);return null
    }
    await c.query('delete from pins where owner=$1',[owner])
+   await c.query('insert into accounts values($1,$2) on conflict do nothing',[owner,v.seal('email',email(b.email))])
    return signIn(c,rep,owner)
   })
   check(ok,'验证码无效或已过期，请重新发送。',403);return ok
  })
  async function rows(c:Tx,owner?:string){
-  const result=await c.query("select l.id,l.status,l.suffix,l.until_day,l.email,l.created,l.features,d.model,d.seen,d.version,(select count(*) from changes where lic=l.id and action='self' and at>now()-interval '365 days') as used,(select id from orders where lic=l.id and renew is null limit 1) as order_id,(select amount from orders where lic=l.id and renew is null limit 1) amount from licenses l left join devices d on d.lic=l.id and d.unbound is null where ($1::text is null or email_hash=$1) order by l.created desc",[owner||null])
-  return result.rows.map(x=>({id:x.id,mail:mask(v.open('email',x.email)),suffix:x.suffix,status:x.status,until:x.until_day,model:x.model,seen:x.seen?.toISOString(),version:x.version,features:x.features,left:Math.max(0,3-Number(x.used)),start:cnDay(+x.created),orderId:x.order_id,order:x.amount==null?'—':cnDay(+x.created)+'，¥'+(x.amount/100).toFixed(2)}))
+  const result=await c.query(`select l.*,d.model,d.seen,d.version,
+  (select json_agg(json_build_object('id',id,'days',days,'amount',amount,'paid',paid,'state',state) order by paid)
+   from orders where lic=l.id) history from licenses l left join devices d on d.lic=l.id
+   where ($1::text is null or l.email_hash=$1) order by l.created desc`,[owner||null])
+  return result.rows.map(x=>({id:x.id,mail:x.email?mask(v.open('email',x.email)):'—',suffix:x.suffix,status:x.status,until:bj(x.expires_at),model:x.model,seen:bj(x.seen),version:x.version,features:x.features,start:bj(x.activated),history:x.history||[],orderId:x.history?.[0]?.id,order:(x.history||[]).map((a:any)=>a.days+' 天，¥'+a.amount/100).join(' / ')}))
  }
  app.get('/api/licenses',r=>s.transaction(async c=>{
   const items=await rows(c,await session(c,r))
   return {items,mail:items[0]?.mail||''}
  }))
- for(const path of ['renew','reveal','unbind-web']){
-  app.post('/api/'+path,(r,rep)=>s.transaction(async c=>{
-   const owner=await session(c,r,false,path==='unbind-web'),b=r.body as any
-   check(uuid(b.lic));const l=await one(c,'select * from licenses where id=$1 and email_hash=$2 for update',[b.lic,owner])
-   check(l,'未找到授权',404)
-   if(path==='reveal')return {code:display(v.open('license/'+l.id,l.sealed))}
-   if(path==='renew'){
-    check(b.consent===true&&b.chip==='apple')
-    const o=await s.create(c,v.open('email',l.email),l.id)
-    rep.setCookie('__Host-receipt',o.receipt,{path:'/',httpOnly:true,secure:true,sameSite:'lax',maxAge:86400})
-    return cfg.channel.name==='manual'?{number:o.order,contact:cfg.contact,amount:o.amount}:{amount:o.amount,expires:o.expires}
-   }
-   await s.unbind(c,l,true);return {ok:true}
-  }))
- }
+ app.post('/api/save',r=>s.transaction(async c=>{
+  const owner=await session(c,r)
+  const l=await s.lookup(c,(r.body as any).code)
+  check(!l.email_hash||l.email_hash===owner,'授权码已存入另一个账户，请联系客服。',409)
+  if(!l.email_hash){
+   const {address}=await one(c,'select address from accounts where owner=$1',[owner])
+   await c.query('update licenses set email_hash=$2,email=$3 where id=$1',[l.id,owner,address])
+   await s.mail(c,v.open('email',address),'授权码',{code:display(v.open('license/'+l.id,l.sealed)),until:bj(l.expires_at)})
+  }
+  return {ok:true}
+ }))
+ app.post('/api/reveal',r=>s.transaction(async c=>{
+  const owner=await session(c,r),b=r.body as any
+  check(uuid(b.lic));const l=await one(c,'select * from licenses where id=$1 and email_hash=$2',[b.lic,owner])
+  check(l,'未找到授权',404)
+  return {code:display(v.open('license/'+l.id,l.sealed))}
+ }))
  async function second(c:Tx,x:any,pin:string){
   const now=Math.floor(Date.now()/30000)
   check(x?.seed&&now>Number(x.last_step||0)&&eq(totp(Buffer.from(v.open('otp',x.seed),'base64url'),now),pin),'请使用新的动态验证码。',403)
@@ -121,17 +128,39 @@ export function users(app:FastifyInstance,s:Store){
   check(eq(await password(b.password,salt),hash),'登录失败。',403)
   await second(c,x,b.pin);return signIn(c,rep,'owner',true)
  }))
- app.get('/admin/api/dashboard',r=>s.transaction(async c=>{
+ if(s.cfg.experience&&!s.cfg.prod){
+  app.post('/admin/api/trial',r=>s.transaction(async c=>{
+   await session(c,r,true)
+   const cmd=(r.body as any)?.action
+   check(['expire','restore','mail'].includes(cmd))
+   if(cmd==='mail')return {messages:(await c.query("select id,payload from mail where sent is null order by send_at desc limit 10")).rows.map(m=>{
+    const x=JSON.parse(v.open('mail/'+m.id,m.payload))
+    return {type:x.type,to:mask(x.to),fields:x.info}
+   })}
+   const t=await one(c,"select * from trial_codes where slot='annual' for update")
+   const l=await one(c,'select * from licenses where id=$1 for update',[t.lic])
+   check(l?.activated,'请先激活体验年卡。')
+   if(cmd==='expire'){
+    await c.query('update trial_codes set original=coalesce(original,$1) where lic=$2',[l.expires_at,t.lic])
+    await c.query("update licenses set expires_at=now()+interval '5 minutes' where id=$1",[t.lic])
+   }else{
+    await s.recalc(c,t.lic)
+    await c.query('update trial_codes set original=null where lic=$1',[t.lic])
+   }
+   return {ok:true}
+  }))
+ }
+ app.get('/admin/api/dashboard' ,r=>s.transaction(async c=>{
   await session(c,r,true)
   const get=async(sql:string)=>(await c.query(sql)).rows
   const items=await rows(c)
-  const stats=await one(c,"select count(*) filter(where created>=date_trunc('day',now(),'Asia/Shanghai')) sold, count(*) filter(where model is not null) bound,count(*) filter(where model is null) unbound,count(*) filter(where seen>=date_trunc('day',now(),'Asia/Shanghai')) checked from licenses l left join devices d on d.lic=l.id and d.unbound is null")
-  return {items,versions:await get("select version,count(*) n from devices where unbound is null group by version order by n desc"),stats:Object.values(stats),total:items.length,
+  const stats=await one(c,"select count(*) filter(where l.created>=date_trunc('day',now(),'Asia/Shanghai')) sold, count(*) filter(where model is not null) bound,count(*) filter(where model is null) idle,count(*) filter(where seen>=date_trunc('day',now(),'Asia/Shanghai')) checked from licenses l left join devices d on d.lic=l.id")
+  return {experience:s.cfg.experience&&!s.cfg.prod,items,versions:await get("select version,count(*) n from devices group by version order by n desc"),stats:Object.values(stats),total:items.length,
    daily:await get("select to_char(day at time zone 'Asia/Shanghai','MM-DD') as day, (select count(*) from orders where paid>=day and paid<day+interval '1 day') n from generate_series(date_trunc('day',now(),'Asia/Shanghai')-interval '29 days',date_trunc('day',now(),'Asia/Shanghai'),interval '1 day') day"),
-   attention:await get("select why,at from attention union all select '旧电脑解绑后超过 24 小时没有核对',unbound from devices where seen<=unbound and unbound<now()-interval '24 hours' order by at desc limit 40"),
-   orders:(await get('select id,state,amount,created,lic,channel,renew,email from orders order by created desc limit 200')).map(({email,...o})=>({...o,mail:mask(v.open('email',email))})),
+   attention:await get("select why,at,ref from attention order by at desc limit 40"),
+   orders:await get('select id,state,amount,created,lic,channel,renew,txn,refund_request,days from orders order by created desc limit 200'),
    audit:await get('select action,ref,reason,at from audit order by id desc limit 200'),
-   releases:await get("select version,scope,issued,security,approved,notes,(select count(*) from devices d where d.version=r.version and d.unbound is null)||' 台' installs from releases r order by issued desc,string_to_array(version,'.')::int[] desc")}
+   releases:await get("select version,scope,issued,security,approved,notes,(select count(*) from devices d where d.version=r.version)||' 台' installs from releases r order by issued desc,string_to_array(version,'.')::int[] desc")}
  }))
  app.post('/admin/api/action',tight,async r=>s.transaction(async c=>{
   await session(c,r,true)
@@ -140,40 +169,43 @@ export function users(app:FastifyInstance,s:Store){
   await second(c,await one(c,'select * from admins where id=1 for update'),b.pin)
   let ref=b.id,ok=true
   if(b.action==='grant'){
-   await s.grant(c,ref)
+   await s.grant(c,ref,b)
   }else if(b.action==='issue'){
    const to=email(b.email)
    check(b.amount==null||Number.isSafeInteger(b.amount)&&b.amount>=0&&b.amount<2147483647)
    const order=randomUUID()
    ref=(await s.provision(c,to,{order,price:b.amount==null?'—':'¥'+(b.amount/100).toFixed(2)})).lic
-   await c.query("insert into orders(id,receipt,email_hash,email,amount,channel,state,lic,paid) values($1,$2,$3,$4,$5,'manual','issued',$6,now())",[order,id(),s.emailId(to),v.seal('email',to),b.amount||0,ref])
+   await c.query("insert into orders(id,receipt,amount,channel,state,lic,paid,annual,days,agreement) values($1,$2,$3,'manual','issued',$4,now(),$5,365,$6)",[order,id(),b.amount||0,ref,cfg.price,rules.agreement])
   }else if(['publish','withdraw','draft'].includes(b.action)){
    check(typeof b.version==='string'&&/^\d+\.\d+\.\d+$/.test(b.version))
    ref=b.version
    const scope=b.action==='withdraw'?'withdrawn':b.action==='draft'?'draft':b.scope
    check(['draft','self','10','50','all','withdrawn'].includes(scope))
    if(scope==='draft')await c.query("insert into releases(version,notes,scope,security) values($1,$2,'draft',$3) on conflict(version) do update set notes=excluded.notes,security=excluded.security where releases.scope='draft' and not releases.approved",[ref,String(b.notes||'').slice(0,4000),b.security===true])
-   else check(await one(c,"update releases set scope=$2 where version=$1 and (approved and signature is not null or $2='withdrawn') returning version",[ref,scope]),'版本不存在或未核验签名，无法发布。')
+   else check(await one(c,"update releases set scope=$2,changed=now() where version=$1 and (approved and signature is not null or $2='withdrawn') returning version",[ref,scope]),'版本不存在或未核验签名，无法发布。')
   }else{
    check(uuid(ref))
    if(b.action==='refund')ok=await s.refund(c,ref)
    else{
     const l=await one(c,'select * from licenses where id=$1 for update',[ref]);check(l,'没有此授权')
-    const to=v.open('email',l.email)
+    const to=l.email?v.open('email',l.email):''
     switch(b.action){
      case 'disable':case 'restore':
       check(l.status!=='refunded','退款后不能恢复。')
       await c.query('update licenses set status=$2,seq=seq+1 where id=$1',[ref,b.action==='disable'?'disabled':'active']);break
-     case 'unbind':await s.unbind(c,l,false);break
-     case 'extend':check(l.until_day);await c.query('update licenses set until_day=$2 where id=$1',[ref,nextYear(cnDay(Date.now()),l.until_day)]);break
      case 'features':check(Array.isArray(b.features)&&b.features.every((k:string)=>['binance','cn_stock','futu'].includes(k)));await c.query('update licenses set features=$2 where id=$1',[ref,b.features]);break
-     case 'email':case 'rotate':{
-      const target=b.action==='email'?email(b.email):to
-      const x=issue()
-      await c.query('update licenses set email=$2,email_hash=$3,code_hash=$4,sealed=$5,suffix=$6 where id=$1',[ref,v.seal('email',target),s.emailId(target),v.mac('code',x),v.seal('license/'+ref,x),x.slice(-4)])
-      await s.mail(c,target,'授权码',{code:display(x),until:l.until_day});break
+     case 'email':{
+      const target=email(b.email)
+      await c.query('update licenses set email=$2,email_hash=$3 where id=$1',[ref,v.seal('email',target),s.emailId(target)])
+      await s.mail(c,target,'授权码',{code:display(v.open('license/'+ref,l.sealed))});break
      }
-     case 'resend':await s.mail(c,to,'授权码',{code:display(v.open('license/'+ref,l.sealed)),until:l.until_day});break
+     case 'rotate':{
+      check(to,'请先核对收件邮箱。')
+      const x=issue()
+      await c.query('update licenses set code_hash=$2,sealed=$3,suffix=$4 where id=$1',[ref,v.mac('code',x),v.seal('license/'+ref,x),x.slice(-4)])
+      await s.mail(c,to,'授权码',{code:display(x),until:bj(l.expires_at)});break
+     }
+     case 'resend':check(to);await s.mail(c,to,'授权码',{code:display(v.open('license/'+ref,l.sealed)),until:bj(l.expires_at)});break
      default:check(false,'不支持此操作。')
     }
    }

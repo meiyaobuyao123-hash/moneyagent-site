@@ -1,3 +1,4 @@
+import {rules} from './terms.ts'
 import {createPrivateKey} from 'node:crypto'
 import {readFileSync,lstatSync} from 'node:fs'
 import pg from 'pg'
@@ -33,7 +34,7 @@ async function main(){
  const master=read('storage'),key=createPrivateKey(read('lease'))
  if(master.length!==32||key.asymmetricKeyType!=='ed25519')throw Error('请检查预发布配置')
  const pool=new pg.Pool({host:'postgres',database:'staging',user:'staging',password:read('database').toString().trim(),connectionTimeoutMillis:5000})
- const s=store({pool,master,key,behindCaddy:env.EDGE==='caddy',kid:prod?'production':'staging',channel:prod?manual:mock(vault(master),false),price:prod?price(visible.priceFen):100,renewal:prod?price(visible.renewalFen):100,prod,contact:visible?.contact,origin,adminOrigin,minimum:'0.0.0',releaseDir:'/releases'})
+ const s=store({pool,master,key,behindCaddy:env.EDGE==='caddy',kid:prod?'production':'staging',channel:prod?manual:mock(vault(master),false),price:prod?price(visible.priceFen):rules.annual,renewal:prod?price(visible.priceFen):rules.annual,prod,contact:visible?.contact,origin,adminOrigin,minimum:'0.0.0',releaseDir:'/releases'})
  const mail=prod||env.DELIVERY==='restricted'?JSON.parse(read('smtp').toString()):null
  const send=mail?sender(origin,mail,prod):null
  if(process.argv[2]==='setup'){

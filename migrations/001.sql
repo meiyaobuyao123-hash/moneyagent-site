@@ -1,20 +1,20 @@
 CREATE TABLE IF NOT EXISTS licenses(
- id uuid PRIMARY KEY, email_hash text NOT NULL, email text NOT NULL, code_hash text NOT NULL UNIQUE, sealed text NOT NULL, suffix text NOT NULL,
- status text NOT NULL CHECK(status in ('active','disabled','refunded')), until_day text, features text[] NOT NULL DEFAULT '{}',
+ id uuid PRIMARY KEY, email_hash text, email text, code_hash text NOT NULL UNIQUE, sealed text NOT NULL, suffix text NOT NULL,
+ status text NOT NULL CHECK(status in ('active','disabled','refunded')), activated timestamptz, expires_at timestamptz, activation_limit timestamptz, perpetual boolean not null default false, tester boolean not null default false, features text[] NOT NULL DEFAULT '{}',
  seq int NOT NULL DEFAULT 0, created timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS by_email ON licenses(email_hash);
 CREATE TABLE IF NOT EXISTS devices(
  lic uuid REFERENCES licenses,dev text NOT NULL,pub text NOT NULL,model text NOT NULL,version text NOT NULL,os text NOT NULL,
- seen timestamptz NOT NULL DEFAULT now(),unbound timestamptz, PRIMARY KEY(lic,dev)
+ seen timestamptz NOT NULL DEFAULT now(),bound timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(lic,dev)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS single_device ON devices(lic) WHERE unbound IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS single_device ON devices(lic);
 CREATE TABLE IF NOT EXISTS nonce(lic uuid REFERENCES licenses,value text,at timestamptz DEFAULT now(),PRIMARY KEY(lic,value));
 CREATE TABLE IF NOT EXISTS changes(lic uuid REFERENCES licenses,action text NOT NULL,at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS orders(
- id uuid PRIMARY KEY, receipt text UNIQUE NOT NULL,email_hash text NOT NULL,email text NOT NULL,amount int NOT NULL CHECK (amount>=0),channel text NOT NULL,
+ id uuid PRIMARY KEY, receipt text UNIQUE NOT NULL,amount int NOT NULL CHECK (amount>=0),channel text NOT NULL,
  state text NOT NULL CHECK(state in ('pending','paid','issued','expired','review','refunded')),
- renew uuid REFERENCES licenses,lic uuid REFERENCES licenses,prev_day text,new_day text,txn text UNIQUE,created timestamptz NOT NULL DEFAULT now(),paid timestamptz
+ renew uuid REFERENCES licenses,lic uuid REFERENCES licenses,days int NOT NULL CHECK (days in (3,7,365) or days between 8 and 359),annual int NOT NULL,agreement text NOT NULL, agreed timestamptz NOT NULL DEFAULT now(), starts timestamptz,ends timestamptz, payment_method text, refund_request timestamptz,refunded_amount int,issued_hash text,txn text UNIQUE,created timestamptz NOT NULL DEFAULT now(),paid timestamptz
 );
 CREATE TABLE IF NOT EXISTS events(id bigserial PRIMARY KEY,ref text,kind text NOT NULL,at timestamptz DEFAULT now());
 CREATE OR REPLACE FUNCTION order_transition() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -48,3 +48,14 @@ CREATE TABLE IF NOT EXISTS downloads(
  expires timestamptz not null default now()+interval '10 minutes'
 );
 CREATE INDEX IF NOT EXISTS downloads_expiry ON downloads(expires);
+
+CREATE TABLE IF NOT EXISTS accounts(owner text primary key, address text not null);
+CREATE TABLE IF NOT EXISTS reminders(lic uuid references licenses, expiry timestamptz, tier int, primary key(lic,expiry,tier));
+CREATE OR REPLACE FUNCTION immutable_binding() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF NEW.dev IS DISTINCT FROM OLD.dev OR NEW.lic IS DISTINCT FROM OLD.lic OR NEW.bound IS DISTINCT FROM OLD.bound THEN RAISE EXCEPTION 'immutable binding'; END IF;
+ RETURN NEW;
+END $$;
+CREATE OR REPLACE TRIGGER freeze_device BEFORE UPDATE ON devices FOR EACH ROW EXECUTE FUNCTION immutable_binding();
+CREATE OR REPLACE TRIGGER retain_device BEFORE DELETE OR TRUNCATE ON devices FOR EACH STATEMENT EXECUTE FUNCTION forbid_change();
+ALTER TABLE releases ADD COLUMN IF NOT EXISTS changed timestamptz DEFAULT now();

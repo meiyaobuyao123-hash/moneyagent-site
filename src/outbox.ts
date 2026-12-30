@@ -13,8 +13,8 @@ export function compose(origin:string,msg:Message,prod=false){
  if(type==='初始化后台')return {subject,text:'请在 15 分钟内打开链接设置密码和动态验证码，不要转发。'+info.link}
  if(type==='授权码')return {subject,html:mailPage(origin,info)}
  if(type==='登录验证码')return {subject,text:'登录验证码为 '+info.pin+'，10 分钟内有效。请勿转发。不是你操作的，请忽略。'}
- if(!['已激活','已解绑','续费成功','已退款'].includes(type))throw Error('邮件类型无效')
- return {subject,text:[prod?'MoneyAgent 通知':'测试站通知，未发生真实扣款。',type,detail,'查看授权 '+url,'不是我操作的 '+new URL('/contact',origin).href].join('\n')}
+ if(!['已激活','到期提醒','续费成功','已退款'].includes(type))throw Error('邮件类型无效')
+ return {subject,text:[prod?'MoneyAgent 通知':'测试站通知，未发生真实扣款。',type,detail,info.message||'','查看授权 '+url,'不是我操作的 '+new URL('/contact',origin).href].join('\n')}
 }
 export function sender(origin:string,cfg:MailConfig,prod=false){
  const to=email(cfg.recipient),from=email(cfg.from)

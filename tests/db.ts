@@ -15,7 +15,7 @@ export async function setup(){
  const done=async()=>{await pool.end();await manager.query('drop schema '+schema+' cascade');await manager.end()}
  const to='demo'+'@'+'example.invalid'
  const checkout=async(lic?:string)=>{
-  const o=await s.transaction(c=>s.create(c,to,lic))
+  const o=await s.transaction(c=>s.create(c,{kind:'year',days:365},lic))
   const p={order:o.order,merchant:'demo',channel:'mock',transaction:id(),amount:o.amount,currency:'CNY'}
   return {o,p,sig:channel.signature(p)}
  }

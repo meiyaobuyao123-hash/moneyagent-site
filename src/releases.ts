@@ -9,7 +9,7 @@ export function releases(app:FastifyInstance,s:Store,root:string){
  const {cfg,v}=s
  const order=" order by issued desc,string_to_array(version,'.')::int[] desc"
  const files="select * from releases where approved and signature is not null and issued is not null and sha is not null"
- const includes=(row:any,lic:any)=>visible(row.scope,lic.id,false)&&(row.security||!lic.until_day||row.issued<=lic.until_day)
+ const includes=(row:any,lic:any)=>visible(row.scope,lic.id,lic.tester)
  async function download(row:any,r:any,rep:any){
   check(row&&/^[a-f0-9]{64}$/.test(row.sha)&&/^\d+\.\d+\.\d+$/.test(row.version),'尚无可用的正式安装包。',404)
   const file=await open(resolve(root,row.sha+'.dmg'),'r')
@@ -41,12 +41,13 @@ export function releases(app:FastifyInstance,s:Store,root:string){
   const {lease,nonce,time,sig}=r.body as any
   let t
   try{t=unpack(lease.data,lease.sig,createPublicKey(cfg.key))}catch{check(false,'请先核对授权。',403)}
-  check(t.kid===cfg.kid&&t.status==='active'&&(!t.exp||t.exp*1000>Date.now())&&Number.isSafeInteger(time)&&Math.abs(time-Date.now())<300000&&/^[\w-]{20,80}$/.test(nonce),'通行证已失效。',403)
+  check(t.v===2&&t.kid===cfg.kid&&t.status==='active'&&(!t.exp||t.exp*1000>Date.now())&&Number.isSafeInteger(time)&&Math.abs(time-Date.now())<300000&&/^[\w-]{20,80}$/.test(nonce),'通行证已失效。',403)
   return s.transaction(async c=>{
-   const l=await one(c,"select l.*,d.pub from licenses l join devices d on d.lic=l.id where l.id=$1 and d.dev=$2 and d.unbound is null and l.status='active' and l.seq=$3 for update",[t.lic,t.dev,t.seq])
+   const l=await one(c,"select l.*,d.pub from licenses l join devices d on d.lic=l.id where l.id=$1 and d.dev=$2 and l.status='active' and l.seq=$3 for update",[t.lic,t.dev,t.seq])
    check(l&&sha(Buffer.from(l.pub,'base64url'))===t.pk&&typeof sig==='string'&&verify(null,requestBytes('/api/updates',time,nonce,lease),publicKey(l.pub),Buffer.from(sig,'base64url')),'无法验证设备。',403)
    check(await one(c,'insert into nonce(lic,value) values($1,$2) on conflict do nothing returning value',[l.id,nonce]),'重复请求。',409)
    const rows=(await c.query(files+order)).rows.filter(x=>includes(x,l)),last=rows.find(x=>!x.security)
+   if(l.expires_at&&+l.expires_at<=Date.now())return rows.length?[{version:rows[0].version,reason:'需要续费'}]:[]
    const result=[]
    for(const x of rows.filter(x=>x.security||x===last)){
     const value=id()
@@ -62,7 +63,7 @@ export function releases(app:FastifyInstance,s:Store,root:string){
   check(typeof sig==='string'&&Number.isSafeInteger(time)&&Math.abs(time-Date.now())<300000&&typeof nonce==='string'&&/^[\w-]{20,80}$/.test(nonce),'请从已激活的设备下载。',403)
   const row=await s.transaction(async c=>{
    const l=await one(c,`select l.*,d.pub,g.version from downloads g join licenses l on g.lic=l.id and g.seq=l.seq
-    join devices d on d.lic=l.id and g.dev=d.dev where g.digest=$1 and g.expires>now() and d.unbound is null and l.status='active' for update`,[v.mac('file',grant)])
+    join devices d on d.lic=l.id and g.dev=d.dev where g.digest=$1 and g.expires>now() and l.status='active' for update`,[v.mac('file',grant)])
    check(l&&verify(null,requestBytes(path,time,nonce,{range:r.headers.range||''}),publicKey(l.pub),Buffer.from(sig,'base64url')),'链接失效，请重新核对。',403)
    const current=await one(c,files+' and version=$1',[l.version])
    check(current&&includes(current,l),'版本不可用。',403)

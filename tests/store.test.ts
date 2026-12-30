@@ -10,7 +10,7 @@ test('200 次通知，重复成交和金额不符不会发第二份',async t=>{
  const {o,p,sig}=await checkout()
  await a.rejects(s.accept({...p,amount:1},sig))
  const states=await Promise.all(Array.from({length:200},()=>s.accept(p,sig)))
- a.equal(states.filter(v=>v==='issued').length,1);a.equal(await count('licenses'),1);a.equal(await count('mail'),1)
+ a.equal(states.filter(v=>v==='issued').length,1);a.equal(await count('licenses'),1);a.equal(await count('mail'),0)
  for(const change of [{amount:1},{currency:'USD'},{transaction:id()},{order:id()}]){
   const w={...p,...change};a.equal(await s.accept(w,channel.signature(w)),'review')
  }
@@ -33,12 +33,14 @@ test('过期到账、丢失通知、续费退款和发件箱',async t=>{
  channel.capture(p);await s.poll();a.equal(await count("orders where state='issued'"),1)
  const old=(await pool.query('select * from licenses')).rows[0]
  const r=await checkout(old.id);await s.accept(r.p,r.sig)
- a.ok((await pool.query('select until_day from licenses')).rows[0].until_day>old.until_day)
+ a.equal(await count("orders where state='issued'"),2)
+ await s.transaction(c=>s.requestRefund(c,{order:r.o.order,txn:r.p.transaction}))
  channel.refund=async()=>false
  a.equal(await s.transaction(c=>s.refund(c,r.o.order)),false)
  a.equal(await count("licenses where status='active'"),1)
  channel.refund=async()=>true;await s.transaction(c=>s.refund(c,r.o.order))
- a.equal((await pool.query('select until_day from licenses')).rows[0].until_day,old.until_day)
+ a.equal(await count("orders where state='issued'"),1)
+ await s.transaction(c=>s.requestRefund(c,{order:p.order,txn:p.transaction}))
  await s.transaction(c=>s.refund(c,p.order));a.equal(await count("licenses where status='refunded'"),1)
  while(await deliver(s,async()=>{})){}
  a.equal(await count('mail where sent is null'),0)
@@ -46,7 +48,7 @@ test('过期到账、丢失通知、续费退款和发件箱',async t=>{
  for(let i=0;i<7;i++){await pool.query('update mail set send_at=now()');await deliver(s,async()=>{throw Error()})}
  a.equal(await count('mail where attempts=6'),1)
 })
-test('并发激活、随机数、换钥匙、解绑和重新绑定',async t=>{
+test('并发激活、随机数、换钥匙、停用和重新绑定',async t=>{
  const {s,pool,done,checkout,client,count,pair}=await setup();t.after(done)
  const {o,p,sig}=await checkout();await s.accept(p,sig);const code=(await s.transaction(c=>s.receipt(c,o.receipt))).code!
  const all=[client(),client()]
@@ -60,26 +62,22 @@ test('并发激活、随机数、换钥匙、解绑和重新绑定',async t=>{
  await a.rejects(s.license(check,r,'test'))
  for(let i=0;i<3;i++){const next=client(active.dev);await next.act(code);await a.rejects(s.license(check,active.request(check,lic),'test'));active=next}
  await a.rejects(client(active.dev).act(code));a.equal(await count('attention'),1)
- const off='/api/unbind'
- await Promise.allSettled([s.license(off,active.request(off,lic),'test'),all.find(x=>x.dev!==active.dev)!.act(code)])
- a.ok(await count('devices where unbound is null')<=1)
- const old=await s.license(check,active.request(check,lic),'test')
- a.equal(unpack(old.data,old.sig,pair.publicKey).status,'unbound')
+ await a.rejects(pool.query("update devices set dev='another'"))
+ await a.rejects(pool.query('delete from devices'))
+ a.equal(await count('devices'),1)
+ await a.rejects(all.find(x=>x.dev!==active.dev)!.act(code),/已绑定其他设备/)
 })
 test('Fastify 站点保护、请求令牌和模拟付款',async t=>{
  const {s,done,to}=await setup();const app=api(s);t.after(async()=>{await app.close();await done()})
  const init=await app.inject({url:'/api/init',headers:{host:'localhost'}});a.equal(init.statusCode,200)
  const headers={host:'localhost','x-csrf':init.json().csrf,origin:'https://localhost'}
  const cookies={'__Host-xs':init.cookies[0].value}
- const payload={chip:'apple',consent:true,email:to}
+ const payload={chip:'apple',consent:true,mode:'buy',...s.terms({kind:'year',days:365})}
  a.equal((await app.inject({url:'/api/orders',method:'POST',payload})).statusCode,403)
  const res=await app.inject({url:'/api/orders',method:'POST',payload,headers,cookies})
  a.equal(res.statusCode,200);a.ok(res.cookies[0].httpOnly&&res.cookies[0].secure)
  const paid=await app.inject({url:'/api/simulate',method:'POST',headers,cookies:{...cookies,'__Host-receipt':res.cookies[0].value}})
  a.equal(paid.statusCode,200)
- const resend=(receipt:string)=>app.inject({url:'/api/receipt/resend',method:'POST',headers,cookies:{...cookies,'__Host-receipt':receipt}})
- a.equal((await resend(id())).statusCode,401)
- a.equal((await resend(res.cookies[0].value)).statusCode,200)
- a.equal((await resend(res.cookies[0].value)).statusCode,429)
+ a.equal((await app.inject({url:'/api/receipt',headers,cookies:{...cookies,'__Host-receipt':id()}})).statusCode,401)
  a.equal((await app.inject({url:'/api/receipt',headers:{host:'localhost'}})).statusCode,401)
 })

@@ -26,7 +26,7 @@ test('公开下载只读全部版本、检查摘要和断点，受限更新绑�
  const payload=mac.updates(lease),answer=await req(payload)
  a.equal(answer.statusCode,200)
  const rows=answer.json()
- a.deepEqual(rows.map((x:any)=>x.version),['0.1.2','0.1.0'])
+ a.deepEqual(rows.map((x:any)=>x.version),['0.1.2','0.1.1'])
  a.equal((await req(payload)).statusCode,409)
  const path=new URL(rows[0].url).pathname
  const fetchFile=(url:string,proof=mac.proof(url))=>app.inject({url,headers:{host:'localhost',...proof}})
@@ -37,8 +37,11 @@ test('公开下载只读全部版本、检查摘要和断点，受限更新绑�
  a.equal((await fetchFile(path,first)).statusCode,200)
  a.equal((await fetchFile(path,first)).statusCode,409)
  const url=new URL(rows[1].url).pathname
- await pool.query("update downloads set expires=now()-interval '1 minute' where version='0.1.0'")
+ await pool.query("update downloads set expires=now()-interval '1 minute' where version='0.1.1'")
  a.equal((await fetchFile(url)).statusCode,403)
+ await pool.query("update licenses set expires_at=now()-interval '1 second'")
+ const expired=(await req(mac.updates(lease))).json()
+ a.deepEqual(expired,[{version:'0.1.2',reason:'需要续费'}])
  await pool.query('update licenses set seq=seq+1')
  a.equal((await fetchFile(path)).statusCode,403)
  await writeFile(file,'X'+str.slice(1))

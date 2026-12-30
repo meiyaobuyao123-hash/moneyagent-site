@@ -8,3 +8,10 @@ button{cursor:pointer;font:inherit}button[disabled]{cursor:default}
 html[data-hidden] *,html[data-hidden] *:after,.idle *{animation-play-state:paused!important}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
 @media(max-width:670px){.document{padding:54px 0 88px}.rk i{min-width:0}.pg p{overflow-wrap:anywhere}}
+[hidden]{display:none!important}
+#cards,.license-item,#account{display:grid;gap:20px}
+#account{padding-block:56px;max-width:min(960px,90vw);margin:auto}
+.license-item{padding:32px;border-radius:30px;background:#0B1220;color:white;overflow-wrap:anywhere}
+.license-item button,.license-item a{color:white;margin:0 16px 8px 0}
+.license-item button{border:1px solid #d7dbe2;border-radius:24px;background:transparent;padding:8px 16px}
+#status:not(:empty){position:fixed;bottom:16px;left:50%;transform:translateX(-50%);max-width:90%;background:#0b1220;color:white;padding:12px 20px;border-radius:16px;z-index:15}

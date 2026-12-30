@@ -37,7 +37,7 @@ test('G11 有无授权的请求状态、内容和计时对照',async t=>{
  t.diagnostic('G11 ms ordered and absent '+medians.map(x=>x.toFixed(1)).join(' / '))
  a.ok(Math.abs(medians[0]-medians[1])<10)
 })
-test('邮箱一次性登录、重复与过期、跨账号拒绝、十分钟解绑',async t=>{
+test('邮箱一次性登录、重复与过期、跨账号拒绝、十分钟停用',async t=>{
  const {s,pool,to,done,count}=await setup(),app=api(s);t.after(async()=>{await app.close();await done()})
  const r=visitor(app),other=visitor(app)
  const me=await s.transaction(c=>s.provision(c,to)),theirs=await s.transaction(c=>s.provision(c,'other'+'@'+'example.invalid'))
@@ -52,9 +52,9 @@ test('邮箱一次性登录、重复与过期、跨账号拒绝、十分钟解�
  a.equal((await r('licenses')).body.items.length,1)
  a.equal((await r('reveal',{lic:theirs.lic})).code,404)
  a.equal((await r('reveal',{lic:me.lic})).code,200)
- a.equal((await r('renew',{lic:me.lic,chip:'apple',consent:true})).code,200)
- await pool.query("update sessions set verified=now()-interval '11 minutes'")
- a.equal((await r('unbind-web',{lic:me.lic})).code,401)
+ const code=(await r('reveal',{lic:me.lic})).body.code
+ a.equal((await r('orders',{mode:'renew',code,chip:'apple',consent:true,...s.terms({kind:'year',days:365})})).code,200)
+ a.equal((await r('save',{code})).code,200)
  await r('logout',{});a.equal((await r('licenses')).code,401)
  await pool.query("update sends set at=now()-interval '70 seconds'")
  await r('pin',{email:to})
@@ -97,7 +97,7 @@ test('未配置商户，按原订单发放、二次验证、重复处理和续�
  const z=await setup(),s=store({...z.s.cfg,contact:'值班客服',prod:true,channel:manual}),app=api(s)
  t.after(async()=>{await app.close();await z.done()})
  const user=visitor(app),admin=visitor(app,true)
- const order=await user('orders',{email:z.to,chip:'apple',consent:true})
+ const order=await user('orders',{mode:'buy',...s.terms({kind:'year',days:365}),chip:'apple',consent:true})
  a.equal(order.code,200);a.equal(order.body.contact,'值班客服');a.equal((await user('receipt')).body.id,order.body.number)
  a.equal((await user('simulate',{})).code,404)
  a.equal((await user('pay/notify',{p:{order:order.body.number},signature:id()})).code,403)
@@ -110,18 +110,18 @@ test('未配置商户，按原订单发放、二次验证、重复处理和续�
  await s.poll()
  const o=(await admin('dashboard')).body.orders[0]
  a.equal(o.id,order.body.number);a.equal(o.state,'pending');a.equal(o.channel,'manual')
- const action={action:'grant',id:o.id,reason:'核对原单',email:'wrong'}
+ const action={action:'grant',id:o.id,reason:'核对原单',txn:id(),method:'wechat',amount:o.amount}
  a.equal((await admin('action',action)).code,403)
  await z.pool.query('update admins set last_step=null')
  a.equal((await admin('action',{...action,pin:pin()})).code,200)
  await z.pool.query('update admins set last_step=null')
  a.equal((await admin('action',{...action,pin:pin()})).code,409)
  a.equal(await z.count('orders'),1);a.equal(await z.count('audit'),1)
- a.equal(await z.count('licenses'),1);a.equal(await z.count('mail'),1)
+ a.equal(await z.count('licenses'),1);a.equal(await z.count('mail'),0)
  a.equal((await user('receipt')).body.state,'issued')
  const lic=(await z.pool.query('select lic from orders')).rows[0].lic
- const renew=await s.transaction(c=>s.create(c,z.to,lic))
- const pair=await Promise.allSettled([1,2].map(()=>s.transaction(c=>s.grant(c,renew.order))))
+ const renew=await s.transaction(c=>s.create(c,{kind:'year',days:365},lic))
+ const pair=await Promise.allSettled([1,2].map(()=>s.transaction(c=>s.grant(c,renew.order,{...action,txn:id()}))))
  a.equal(pair.filter(x=>x.status==='fulfilled').length,1)
- a.equal(await z.count('licenses'),1);a.equal(await z.count('mail'),2)
+ a.equal(await z.count('licenses'),1);a.equal(await z.count('mail'),0)
 })

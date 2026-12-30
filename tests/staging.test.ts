@@ -40,7 +40,7 @@ test('预发布邮件内容和收件人限制，不连接邮件服务',async()=>
  const origin='https://review.invalid',to='test'+'@'+'example.invalid'
  const send=sender(origin,{recipient:to,from:to,user:'test',password:id(),port:465,host:'smtp.invalid'})
  await a.rejects(send({to:'other'+'@'+'example.invalid',type:'授权码',info:{}},id()),/仅限测试/)
- for(const type of ['已激活','已解绑','已退款','续费成功']){
+ for(const type of ['已激活','到期提醒','已退款','续费成功']){
   const m=compose(origin,{type,to,info:{model:'Mac',time:'2026-12-28'}})
   a.match(m.text!,/Mac/);a.match(m.text!,/2026-12-28/);a.match(m.text!,/不是我操作的/)
  }

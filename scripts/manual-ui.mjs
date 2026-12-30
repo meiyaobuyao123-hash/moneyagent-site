@@ -21,7 +21,7 @@ try{
   })
   await p.goto('https://localhost/purchase')
   assert.equal(await p.locator('[data-option=pays]').count(),0)
-  await p.fill('#mail',z.to);await p.locator('#ok').press('Space')
+  assert.equal(await p.locator('#mail').count(),0);await p.waitForSelector('[data-option=plans].on');await p.locator('#ok').press('Space')
   await p.getByRole('button',{name:'提交订单'}).press('Enter')
   await p.getByText('订单已提交').waitFor()
   const order=await p.locator('[data-field=number]').innerText()
