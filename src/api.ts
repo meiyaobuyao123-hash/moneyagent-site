@@ -66,7 +66,7 @@ export function api(s:Store){
   const n=req.headers['x-order-id']
   check(n===undefined||typeof n==='string'&&uuid(n),'无效订单',401)
   const cookie=req.cookies[n?'__Host-receipt-'+n:'__Host-receipt']||''
-  return s.transaction(async c=>{const r=await s.receipt(c,cookie);check(!n||r.id===n,'无效订单',401);return r})
+  return s.transaction(async c=>{const r=await s.receipt(c,cookie);check(!n||r.id===n,'无效订单',401);return cfg.channel.name==='manual'?{...r,contact:cfg.contact}:r})
  }
  app.get('/api/receipt',req=>order(req))
  app.post('/api/pay/notify',async req=>{

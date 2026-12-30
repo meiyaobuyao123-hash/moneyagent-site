@@ -48,7 +48,7 @@ export function publicKey(raw:string){
  return createPublicKey({key:{kty:'OKP',crv:'Ed25519',x:raw},format:'jwk'})
 }
 export type Status='active'|'refunded'|'disabled'
-export type Lease={v:2,lic:string,dev:string,pk:string,seq:number,iat:number,exp:number|null,status:Status,expires_at:number|null,features:string[],min_safe_version:string,kid:string,nonce:string}
+export type Lease={v:2,activated_at?:number,lic:string,dev:string,pk:string,seq:number,iat:number,exp:number|null,status:Status,expires_at:number|null,features:string[],min_safe_version:string,kid:string,nonce:string}
 export const requestBytes=(path:string,time:number,nonce:string,body:object)=>Buffer.from(['moneyagent-request-v1',path,time,nonce,sha(JSON.stringify(body))].join('\n'))
 const bytes=(raw:Buffer)=>Buffer.concat([Buffer.from('moneyagent-lease-v1\n'),raw])
 export function ticket(c:Omit<Lease,'v'|'exp'|'iat'>,key:KeyObject,now:number,permanent=false){

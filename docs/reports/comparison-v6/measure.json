@@ -12,7 +12,7 @@
    "height": 1038,
    "over": 0
   },
-  "pct": 0.8781577820595162
+  "pct": 0.21201295225861697
  },
  {
   "key": "overview",
@@ -24,10 +24,10 @@
   },
   "actual": {
    "width": 390,
-   "height": 1415,
+   "height": 1530,
    "over": 0
   },
-  "pct": 4.206468912351266
+  "pct": 0.3055136584548349
  },
  {
   "key": "overview",
@@ -39,7 +39,7 @@
   },
   "actual": {
    "width": 768,
-   "height": 1387,
+   "height": 1474,
    "over": 0
   }
  },
@@ -70,7 +70,7 @@
    "height": 980,
    "over": 0
   },
-  "pct": 1.678004535147392
+  "pct": 1.5201955782312926
  },
  {
   "key": "list",
@@ -85,7 +85,7 @@
    "height": 980,
    "over": 0
   },
-  "pct": 2.434589220303506
+  "pct": 1.8974358974358976
  },
  {
   "key": "list",
@@ -256,10 +256,10 @@
   },
   "actual": {
    "width": 390,
-   "height": 9802,
+   "height": 9670,
    "over": 0
   },
-  "pct": 5.342525596555386
+  "pct": 0.35889481080794416
  },
  {
   "key": "index",
@@ -372,10 +372,10 @@
   },
   "actual": {
    "width": 390,
-   "height": 2274,
+   "height": 2276,
    "over": 0
   },
-  "pct": 3.628948672885404
+  "pct": 0.10657473750619618
  },
  {
   "key": "success",
@@ -387,7 +387,7 @@
   },
   "actual": {
    "width": 768,
-   "height": 2632,
+   "height": 2634,
    "over": 0
   }
  },
@@ -476,7 +476,7 @@
    "height": 986,
    "over": 0
   },
-  "pct": 0.27918638719855754
+  "pct": 0
  },
  {
   "key": "recover",
@@ -488,10 +488,10 @@
   },
   "actual": {
    "width": 390,
-   "height": 1428,
+   "height": 1505,
    "over": 0
   },
-  "pct": 5.467245932362212
+  "pct": 0
  },
  {
   "key": "recover",
@@ -503,7 +503,7 @@
   },
   "actual": {
    "width": 768,
-   "height": 1300,
+   "height": 1353,
    "over": 0
   }
  },
@@ -531,10 +531,10 @@
   },
   "actual": {
    "width": 1440,
-   "height": 1020,
+   "height": 1118,
    "over": 0
   },
-  "pct": 2.2165697674418605
+  "pct": 0.5677921884317233
  },
  {
   "key": "licenses",
@@ -546,10 +546,10 @@
   },
   "actual": {
    "width": 390,
-   "height": 1542,
+   "height": 1709,
    "over": 0
   },
-  "pct": 9.488979910278914
+  "pct": 0.7557275959850565
  },
  {
   "key": "licenses",
@@ -561,7 +561,7 @@
   },
   "actual": {
    "width": 768,
-   "height": 1643,
+   "height": 1799,
    "over": 0
   }
  },
@@ -575,7 +575,7 @@
   },
   "actual": {
    "width": 1920,
-   "height": 1020,
+   "height": 1118,
    "over": 0
   }
  },
@@ -682,6 +682,21 @@
  },
  {
   "key": "gate",
+  "w": 960,
+  "reference": {
+   "width": 960,
+   "height": 680,
+   "over": 0
+  },
+  "actual": {
+   "width": 960,
+   "height": 680,
+   "over": 0
+  },
+  "pct": 1.1893382352941178
+ },
+ {
+  "key": "gate",
   "w": 1440,
   "reference": {
    "width": 1440,
@@ -693,6 +708,34 @@
    "height": 980,
    "over": 0
   },
-  "pct": 12.443239795918366
+  "pct": 0.5501700680272109
+ },
+ {
+  "key": "gate",
+  "w": 768,
+  "reference": {
+   "width": 960,
+   "height": 980,
+   "over": 0
+  },
+  "actual": {
+   "width": 768,
+   "height": 980,
+   "over": 0
+  }
+ },
+ {
+  "key": "gate",
+  "w": 1920,
+  "reference": {
+   "width": 1920,
+   "height": 980,
+   "over": 0
+  },
+  "actual": {
+   "width": 1920,
+   "height": 980,
+   "over": 0
+  }
  }
 ]

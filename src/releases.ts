@@ -50,9 +50,11 @@ export function releases(app:FastifyInstance,s:Store,root:string){
    if(l.expires_at&&+l.expires_at<=Date.now())return rows.length?[{version:rows[0].version,reason:'需要续费'}]:[]
    const result=[]
    for(const x of rows.filter(x=>x.security||x===last)){
+    const size=Number(x.bytes)
+    check(Number.isSafeInteger(size)&&size>0,'更新包大小错误。',503)
     const value=id()
     await c.query("insert into downloads(digest,lic,seq,dev,version) values($1,$2,$3,$4,$5)",[v.mac('file',value),t.lic,t.seq,t.dev,x.version])
-    result.push({version:x.version,security:x.security,sha:x.sha,signature:x.signature,notes:x.notes,minOS:x.min_os,size:x.bytes,issued:x.issued,url:cfg.origin+'/api/file/'+value})
+    result.push({version:x.version,security:x.security,sha:x.sha,signature:x.signature,notes:x.notes,minOS:x.min_os,size,issued:x.issued,url:cfg.origin+'/api/file/'+value})
    }
    return result
   })

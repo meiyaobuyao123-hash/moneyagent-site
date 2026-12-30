@@ -68,3 +68,4 @@ ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_days_check;
 ALTER TABLE orders ADD CONSTRAINT orders_days_check CHECK (
  (replaced IS NULL AND remaining_ms IS NULL AND (days IN (3,7,365) OR days BETWEEN 8 AND 359))
  OR (replaced IS NOT NULL AND remaining_ms IS NOT NULL AND days>0 AND amount=0 AND channel='manual'));
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS renewal_hash text;

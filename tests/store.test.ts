@@ -101,3 +101,15 @@ test('同一浏览器每个标签匹配自己的付款单，不串码',async t=>
  const wrong=await app.inject({url:'/api/receipt',headers:{...headers,'x-order-id':'bad'},cookies})
  a.equal(wrong.statusCode,401)
 })
+test('旧码续费待付款时换码、到期或停用，迟到的付款转人工且不发新码',async t=>{
+ const {s,pool,done,checkout}=await setup();t.after(done)
+ for(const change of ["code_hash='rotated'","activation_limit=now()-interval '1 day'","status='disabled'"]){
+  const first=await checkout();await s.accept(first.p,first.sig)
+  const lic=(await pool.query('select lic from orders where id=$1',[first.o.order])).rows[0].lic
+  const renewal=await checkout(lic)
+  await pool.query("update licenses set "+change+" where id=$1",[lic])
+  a.equal(await s.accept(renewal.p,renewal.sig),'review')
+  const result=await s.transaction(c=>s.receipt(c,renewal.o.receipt))
+  a.equal(result.code,null);a.equal(result.state,'review')
+ }
+})

@@ -26,6 +26,7 @@ test('公开下载只读全部版本、检查摘要和断点，受限更新绑�
  const payload=mac.updates(lease),answer=await req(payload)
  a.equal(answer.statusCode,200)
  const rows=answer.json()
+ a.ok(rows.every((v:any)=>Number.isSafeInteger(v.size)&&v.size>0))
  a.deepEqual(rows.map((x:any)=>x.version),['0.1.2','0.1.1'])
  a.equal((await req(payload)).statusCode,409)
  const path=new URL(rows[0].url).pathname
@@ -39,9 +40,26 @@ test('公开下载只读全部版本、检查摘要和断点，受限更新绑�
  const url=new URL(rows[1].url).pathname
  await pool.query("update downloads set expires=now()-interval '1 minute' where version='0.1.1'")
  a.equal((await fetchFile(url)).statusCode,403)
+ const range=async(from:number,to:number)=>{
+  const value='bytes='+from+'-'+to
+  return app.inject({url:path,headers:{host:'localhost',range:value,...mac.proof(path,value)}})
+ }
+ const firstHalf=await range(0,3)
+ a.equal(firstHalf.statusCode,206)
  await pool.query("update licenses set expires_at=now()-interval '1 second'")
  const expired=(await req(mac.updates(lease))).json()
  a.deepEqual(expired,[{version:'0.1.2',reason:'需要续费'}])
+ // A grant already issued for this download survives expiry. A new grant needs a renewed lease.
+ const tail=await range(4,str.length-1)
+ a.equal(tail.statusCode,206);a.equal(firstHalf.body+tail.body,str)
+ const lic=(await pool.query('select id from licenses')).rows[0].id
+ const more=await checkout(lic);await s.accept(more.p,more.sig)
+ const renewed=await s.license('/api/check',mac.request('/api/check',lic),'test')
+ const checkAgain=await req(mac.updates(renewed))
+ a.equal(checkAgain.statusCode,200)
+ const after=checkAgain.json()
+ a.equal(after.length,2);a.ok(after.every((x:any)=>x.url))
+ a.equal((await fetchFile(new URL(after[0].url).pathname)).statusCode,200)
  await pool.query('update licenses set seq=seq+1')
  a.equal((await fetchFile(path)).statusCode,403)
  await writeFile(file,'X'+str.slice(1))

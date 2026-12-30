@@ -72,8 +72,9 @@ export function store(cfg:Config){
  }
  async function create(c:Tx,input:Plan,renew?:string){
   const order=randomUUID(),receipt=id(),{days,amount}=terms(input)
-  if(renew)check(uuid(renew)&&await one(c,"select id from licenses where id=$1 and status='active' and not perpetual and (activated is not null or activation_limit>now()) for update",[renew]),'不能续费')
-  const row=await one(c,"insert into orders(id,receipt,amount,channel,state,renew,days,annual,agreement) values($1,$2,$3,$4,'pending',$5,$6,$7,$8) returning created",[order,v.mac('receipt',receipt),amount,provider.name,renew||null,days,cfg.price,rules.agreement])
+  const original=renew&&uuid(renew)?await one(c,"select code_hash from licenses where id=$1 and status='active' and not perpetual and (activated is not null or activation_limit>now()) for update",[renew]):null
+  if(renew)check(original,'不能续费')
+  const row=await one(c,"insert into orders(id,receipt,amount,channel,state,renew,days,annual,agreement,renewal_hash) values($1,$2,$3,$4,'pending',$5,$6,$7,$8,$9) returning created",[order,v.mac('receipt',receipt),amount,provider.name,renew||null,days,cfg.price,rules.agreement,original?.code_hash??null])
   return {order,receipt,amount,expires:row.created.getTime()+900000}
  }
  async function recalc(c:Tx,lic:string){
@@ -112,6 +113,12 @@ export function store(cfg:Config){
  async function fulfill(c:Tx,o:pg.QueryResultRow,txn:string,method=provider.name){
   const lic=o.renew||(await provision(c,null)).lic
   const l=await one(c,'select * from licenses where id=$1 for update',[lic])
+  // Lock and compare the originally presented code even for delayed or manual receipts.
+  if(o.renew&&(!l||l.status!=='active'||l.perpetual||!o.renewal_hash||o.renewal_hash!==l.code_hash||(!l.activated&&!(+l.activation_limit>Date.now())))){
+   await c.query("update orders set state='review',txn=$2,payment_method=$3 where id=$1",[o.id,txn,method])
+   await c.query("insert into attention(ref,why) values($1,'续费期间授权发生变化，请核对付款') on conflict do nothing",[o.id])
+   return 'review'
+  }
   check(l.status==='active','请人工核对续费')
   await c.query("update orders set state='paid',txn=$1,paid=clock_timestamp(),payment_method=$3 where id=$2",[txn,o.id,method])
   await c.query("update orders set state='issued',lic=$2,issued_hash=$3 where id=$1",[o.id,lic,l.code_hash])
@@ -241,9 +248,9 @@ export function store(cfg:Config){
     await c.query('update devices set seen=now() where lic=$1 and dev=$2',[l.id,b.dev])
 
    }
-   const row=await one(c,'update licenses set seq=seq+1 where id=$1 returning seq,expires_at',[l.id])
+   const row=await one(c,'update licenses set seq=seq+1 where id=$1 returning seq,expires_at,activated',[l.id])
    const mandatory=await one(c,"select version from releases where security and approved and scope='all' order by string_to_array(version,'.')::int[] desc limit 1")
-   return ticket({lic:l.id,dev:b.dev,pk:sha(Buffer.from(pub,'base64url')),seq:row.seq,status:l.status,expires_at:row.expires_at?Math.floor(+row.expires_at/1000):null,features:l.features,min_safe_version:mandatory?.version||cfg.minimum,kid:cfg.kid,nonce},cfg.key,Date.now())
+   return ticket({activated_at:row.activated?Math.floor(+row.activated/1000):undefined,lic:l.id,dev:b.dev,pk:sha(Buffer.from(pub,'base64url')),seq:row.seq,status:l.status,expires_at:row.expires_at?Math.floor(+row.expires_at/1000):null,features:l.features,min_safe_version:mandatory?.version||cfg.minimum,kid:cfg.kid,nonce},cfg.key,Date.now())
   })
   check(result,'授权码或设备验证失败',403)
   return result

@@ -155,7 +155,7 @@ export function users(app:FastifyInstance,s:Store){
   const get=async(sql:string)=>(await c.query(sql)).rows
   const items=await rows(c)
   const stats=await one(c,"select count(*) filter(where l.created>=date_trunc('day',now(),'Asia/Shanghai')) sold, count(*) filter(where model is not null) bound,count(*) filter(where model is null) idle,count(*) filter(where seen>=date_trunc('day',now(),'Asia/Shanghai')) checked from licenses l left join devices d on d.lic=l.id")
-  return {experience:s.cfg.experience&&!s.cfg.prod,items,versions:await get("select version,count(*) n from devices group by version order by n desc"),stats:Object.values(stats),total:items.length,
+  return {experience:s.cfg.experience&&!s.cfg.prod,items,terms:await get("select case days when 365 then '一年' when 7 then '7 天' when 3 then '3 天' else '自定义' end as label,count(*) n from orders where paid>=date_trunc('day',now(),'Asia/Shanghai')-interval '29 days' group by 1"),versions:await get("select version,count(*) n from devices group by version order by n desc"),stats:Object.values(stats),total:items.length,
    daily:await get("select to_char(day at time zone 'Asia/Shanghai','MM-DD') as day, (select count(*) from orders where paid>=day and paid<day+interval '1 day') n from generate_series(date_trunc('day',now(),'Asia/Shanghai')-interval '29 days',date_trunc('day',now(),'Asia/Shanghai'),interval '1 day') day"),
    attention:await get("select why,at,ref from attention order by at desc limit 40"),
    orders:await get('select id,state,amount,created,lic,channel,renew,txn,refund_request,days from orders order by created desc limit 200'),

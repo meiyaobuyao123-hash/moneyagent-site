@@ -89,12 +89,13 @@ function render(d:any){
   for(const n of daily){const i=document.createElement('i');i.style.height=n/Math.max(1,...daily)*100+'%';i.title=String(n);bars.append(i)}
   text('.bars+.lbl span',d.daily[0]?.day)
   const vs=el('.vs'),versions=new Map<string,number>()
-  for(const v of d.versions)versions.set(v.version,+v.n)
-  vs.replaceChildren();vs.setAttribute('aria-label','已激活设备版本分布')
+  const counts=new Map<string,number>((d.terms??[]).map((x:any)=>[x.label,+x.n]))
+  for(const label of ['一年','自定义','7 天','3 天'])versions.set(label,counts.get(label)??0)
+  vs.replaceChildren();vs.setAttribute('aria-label','近 30 天按时长统计')
   all('.vl').forEach(n=>n.remove())
-  for(const [k,num] of versions){const i=document.createElement('i');i.style.flex=String(num);i.style.background=vs.children.length%2?'#9DBBFF':'#1A56F0';vs.append(i)
+  for(const [k,num] of versions){const i=document.createElement('i');i.style.flex=String(num);i.style.background=['#1A56F0','#5F8BF7','#9DBBFF','#CBDAFD'][vs.children.length];vs.append(i)
    const line=document.createElement('div');line.className='vl';const label=document.createElement('span');label.append(i.cloneNode(),k)
-   const b=document.createElement('b');b.textContent=num+' 台';line.append(label,b);vs.parentElement!.append(line)}
+   const b=document.createElement('b');b.textContent=num+' 个';line.append(label,b);vs.parentElement!.append(line)}
   const inbox=el('main>section>div');inbox.replaceChildren()
   for(const q of d.attention){
    const b=button(q.label||'查看',()=>location.assign(q.label==='处理'?'/admin/orders':'/admin/audit'))
@@ -116,9 +117,9 @@ function render(d:any){
    for(const l of found.slice(start,start+6)){
     const tr=tpl.cloneNode(true) as HTMLElement
     const td=all('td',tr)
-    text('b','…'+l.suffix,tr);td[1].textContent=l.mail;text('.pill',l.label,tr)
+    text('b',l.suffix,tr);td[1].textContent=l.mail==='—'?'未注册':l.mail;text('.pill',l.label,tr)
     badge(el('.pill',tr),l.label)
-    td[3].textContent=l.model||'—';td[4].textContent=lastSeen(l.seen,l.status)
+    td[2].dataset.term=String(l.history?.[0]?.days??'');td[3].textContent=l.model||'—';td[4].textContent=lastSeen(l.seen,l.status)
     const rk=el('.rk',tr),r=remaining(l.until,Date.now(),rk.children.length)
     if(r){marks(rk,r.marks);text('.mr .sub','还剩 '+r.days+' 天',tr)}else td[5].textContent=l.status==='refunded'?'—':'永久'
     el<HTMLAnchorElement>('a',td[6]).href='/admin/detail?id='+encodeURIComponent(l.id)

@@ -220,3 +220,20 @@ test('体验服务只允许后台操作，五分钟演示可恢复原始年卡�
  a.equal(await deadline(),before)
  a.ok(Array.isArray((await admin('trial',{action:'mail'})).body.messages))
 })
+
+test('G16–18 后台先查会话，原因只收普通文本，过期不允许读取或修改',async t=>{
+ const {app,pool,admin,count,action,s,to}=await localAdmin(t,true)
+ const {lic}=await s.transaction(c=>s.provision(c,to))
+ for(const reason of ['<em>格式</em>','无效\n原因','A'.repeat(181)]){
+  a.equal((await action('disable',{id:lic,reason})).code,400)
+ }
+ a.equal(await count('audit'),0)
+ await pool.query("update sessions set expires=now()-interval '2 seconds' where admin")
+ for(const client of [admin,visitor(app,true)]){
+  a.equal((await client('dashboard')).code,401)
+  a.equal((await client('trial',{action:'mail'})).code,401)
+  a.equal((await client('action',{action:'disable',id:lic,reason:'未授权请求'})).code,401)
+ }
+ a.equal(await count('audit'),0)
+ a.equal(await count("licenses where status='active'"),1)
+})

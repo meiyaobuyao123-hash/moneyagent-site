@@ -57,11 +57,16 @@ async function purchase(){
  for(const n of [custom,slide])n.oninput=()=>{if(n===slide)custom.value=n.value;else slide.value=n.value;draw().catch(notice)}
  action('toNew',()=>{mode='buy';return draw()});action('toRenew',()=>{mode='renew';return draw()})
  rc.onchange=async()=>{try{const x=await api('renew-info',{code:rc.value});field('codeTip','尾号 '+x.suffix+' · '+x.until)}catch(e){notice(e)}}
+ const confirmReceipt=(r:{number?:string;id?:string;contact?:string})=>{
+  if(!conf.manual)return
+  field('number',r.number??r.id??'')
+  field('contact',r.contact??'')
+ }
  const watch=async()=>{
   const r=await api('receipt')
   if(r.state==='issued'&&r.code){location.replace('/success');return}
-  if(conf.manual){field('number',r.id);field('contact',receipt?.contact||'')}
   if(step!=='isScan')return
+  confirmReceipt(r)
   const clock=timeLeft(r.expires,Date.now())
   field('countdown',clock.text)
   const scale=el('[data-view=isScan] .rk')
@@ -73,13 +78,14 @@ async function purchase(){
   if(!box.checked||mac!==0||!quote){field('err',mac?'MoneyAgent 暂不支持 Intel 芯片，请勿购买。':'请核对时长，阅读并勾选协议。');return}
   try{receipt=await api('orders',{mode,chip:'apple',consent:true,kind:quote.kind,days:quote.days,quote:quote.quote,...mode==='renew'?{code:rc.value}:{}})}
   catch(e){box.checked=false;await draw();throw e}
+  confirmReceipt(receipt)
   step='isScan';await draw();await watch()
  })
  action('paid',async()=>{if(conf.mock)await api('simulate',{});await watch()})
  action('back',()=>{step='isForm';return draw()})
  if(conf.mock){all('[data-act=paid]').forEach(n=>n.textContent='模拟付款');field('scanTip','仅限本机体验，不会真实扣款。')}
  await draw()
- if(!location.hash)try{const r=await api('receipt');if(r.state==='pending'){step='isScan';await draw();await watch()}}catch{}
+ if(!location.hash)try{const r=await api('receipt');if(r.state==='pending'){confirmReceipt(r);step='isScan';await draw();await watch()}}catch{}
 }
 if(page==='purchase')purchase().catch(notice)
 if(page==='login'||page==='success'){
@@ -116,7 +122,9 @@ if(page==='login'||page==='success'){
 }
 if(page==='recover'){
  show('a');let method='alipay'
- const channel=(m:string)=>{method=m;select('[data-act=ali],[data-act=wx]',m==='alipay'?0:1);field('where',m==='alipay'?'支付宝交易号':'微信支付交易单号')}
+ const channel=(m:string)=>{method=m;select('[data-act=ali],[data-act=wx]',m==='alipay'?0:1);const wx=m==='wechat'
+ field('where',wx?'微信 → 我 → 服务 → 钱包 → 账单，打开这笔付款，复制“交易单号”。':'支付宝 → 我的 → 账单，打开这笔付款，复制“订单号”。')
+ field('bill',wx?'微信支付账单':'支付宝账单');field('field',wx?'交易单号':'订单号');field('cap','请填写标蓝的单号')}
  channel(method);action('ali',()=>channel('alipay'));action('wx',()=>channel('wechat'))
  action('find',async()=>{
   const res=await api('recover',{method,txn:input('#no').value,amount:Math.round(Number(input('#amt').value)*100)})
@@ -147,15 +155,25 @@ if(page==='licenses'){
    const start=parsed(l.start),end=parsed(l.until),now=Date.now()
    const remaining=Math.max(0,Math.ceil((end-now)/86400000))
    const state=l.status!=='active'?'已停用':!Number.isFinite(start)?'未激活':!Number.isFinite(end)?'永久':remaining?'使用中':'已到期'
+   if(state==='已到期'&&items.length>1){
+    const short=document.createElement('section');short.className='cd ol'
+    const col=(a:string,b:string,strong=false)=>{const block=add(short,'div')
+     add(block,strong?'b':'span','',a);add(block,'span','sub sm',b)}
+    const order=l.history.at(-1)
+    col('尾号 '+l.suffix,order?order.days+' 天，'+order.amount/100+' 元':'',true)
+    col(l.model||'—','绑定设备');col(state,l.until)
+    button(short,'续费',async()=>location.assign('/purchase#renew'),'bt b2')
+    card.replaceWith(short);continue
+   }
    const progress=end>start?Math.max(0,Math.min(1,(now-start)/(end-start))):0
    const ruler=(parent:HTMLElement,cls:string,n:number)=>{
     const strip=add(parent,'div',cls);strip.setAttribute('aria-hidden','true')
-    const at=Math.round((n-1)*progress)
+    const at=cls==="rk"?Math.min(n-2,2*Math.round((n/2-1)*progress)):Math.round((n-1)*progress)
     for(let i=0;i<n;i++)add(strip,'i',i===at?'n':cls==='rk'?(i>at?'b':''):i<at?'b':'')
    }
    const box=add(add(left,'div','lc'),'div','lx'),head=add(box,'div','l1')
    add(head,'span','','MoneyAgent');add(head,'span','l0',state)
-   ruler(box,'lt',42)
+   ruler(box,'lt',41)
    const foot=add(box,'div'),masked='MA-****-****-****-'+l.suffix
    const number=add(foot,'p','m l2',masked),labels=add(foot,'div','l3')
    add(labels,'span','',l.model||'尚未绑定');add(labels,'span','',end?l.until.slice(0,10)+' 到期':state)
