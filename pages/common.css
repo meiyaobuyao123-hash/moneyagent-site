@@ -10,3 +10,10 @@ html[data-hidden] *,html[data-hidden] *:after,.idle *{animation-play-state:pause
 @media(max-width:670px){.document{padding:54px 0 88px}.rk i{min-width:0}.pg p{overflow-wrap:anywhere}}
 [hidden]{display:none!important}
 #status:not(:empty){position:fixed;bottom:16px;left:50%;transform:translateX(-50%);max-width:90%;background:#0b1220;color:white;padding:12px 20px;border-radius:16px;z-index:15}
+
+body,.pg,.pg input,.pg button,.pg textarea,.pg select,.pg .m {font-family:'Noto Sans SC Variable',sans-serif;font-variant-numeric:tabular-nums}
+.pg .bt{border-radius:12px;font-weight:500}
+.pg .bt:not(.b2):not(.ghost):not(:disabled){background:linear-gradient(#3A71FF,#1A56F0 60%,#1650E4);color:white;box-shadow:inset 0 1px 0 #ffffff45,0 0 0 1px #1549cf,0 6px 14px -6px #1a56f055}
+.pg :focus-visible{outline:3px solid #1a56f0;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+

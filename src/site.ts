@@ -15,6 +15,8 @@ export function siteApp(s:Store,dir='dist'){
   }
  }
  for(const f of readdirSync(resolve(dir,'fonts')))if(/^[a-z0-9-]+\.woff2$/i.test(f))assets.set('/fonts/'+f,readFileSync(resolve(dir,'fonts',f)))
+ for(const file of ['app.svg','inverse.svg','night.svg','day.svg','mail.png','favicon.ico','favicon.svg','apple-touch-icon.png'])
+  assets.set('/brand/'+file,readFileSync(resolve(dir,'brand',file)))
  app.after(err=>{
  if(err)throw err
  app.get('/*',async (req,rep)=>{
@@ -25,6 +27,7 @@ export function siteApp(s:Store,dir='dist'){
   const asset=assets.get(path)
   if(!asset)return rep.code(404).type('text/html; charset=utf-8').send(assets.get('/404.html'))
   rep.header('Cache-Control','no-store')
+  if(path.startsWith('/brand/'))return rep.type(path.endsWith('.svg')?'image/svg+xml':path.endsWith('.ico')?'image/x-icon':'image/png').send(asset)
   if(path.endsWith('.woff2'))return rep.type('font/woff2').send(asset)
   return rep.type((path.endsWith('.html')?'text/html':path.endsWith('.css')?'text/css':'text/javascript')+'; charset=utf-8').send(asset)
  })

@@ -11,7 +11,8 @@ if(prod)supplementary.contact[1]=site.contact
 const source=(name:string)=>read('pages/'+name,'utf8')
 mkdirSync(dir,{recursive:true})
 cpSync('pages/fonts/files',dir+'/fonts',{recursive:true})
-const common=source('common.css')+'\n'+source('fonts/字体.css').replaceAll('./files/','/fonts/')
+cpSync('pages/brand',dir+'/brand',{recursive:true})
+const common=source('material.css')+'\n'+source('common.css')+'\n'+source('fonts/字体.css').replaceAll('./files/','/fonts/')
 function output(name:string,data:string){
  if(/<script(?![^>]+src=")|\son\w+=|support\.js|x-dc|sc-(?:if|for)|\{\{|data-ph|javascript:|https?:\/\//i.test(data))throw Error('存在未处理的预览、外部地址或脚本 '+name)
  mkdirSync(dir,{recursive:true});save(dir+'/'+name,data)
@@ -67,7 +68,7 @@ for(const key of [...Object.keys(titles),...Object.keys(supplementary)]){
  const js=key==='mail'?'':'<script defer src="/'+area+'site.js"></script>'
  const robots=isAdmin||!prod?'<meta name="robots" content="noindex,nofollow">':''
  mkdirSync(dir+'/'+area,{recursive:true})
- output(area+key+'.html','<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+robots+'<title>'+title+'</title><link rel="stylesheet" href="/'+area+key+'.css">'+js+'</head><body data-page="'+key+'">'+html+(js?'<div id="status" role="status" aria-live="polite"></div>':'')+'</body></html>')
+ output(area+key+'.html','<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+robots+'<link rel="icon" href="/brand/favicon.ico"><link rel="icon" type="image/svg+xml" href="/brand/favicon.svg"><link rel="apple-touch-icon" href="/brand/apple-touch-icon.png"><title>'+title+'</title><link rel="stylesheet" href="/'+area+key+'.css">'+js+'</head><body data-page="'+key+'">'+html+(js?'<div id="status" role="status" aria-live="polite"></div>':'')+'</body></html>')
  output(area+key+'.css',css)
 }
 for(const [entry,to] of [['app','site'],['admin','admin/site']]){
