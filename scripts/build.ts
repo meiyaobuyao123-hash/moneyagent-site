@@ -75,6 +75,17 @@ for(const key of [...Object.keys(titles),...Object.keys(supplementary)]){
   $('.cu1 .sub').text('3 天、7 天或 8 至 365 天')
   $('#dn').before('<button type="button" data-step="-1" aria-label="减少一天">−</button>').after('<button type="button" data-step="1" aria-label="增加一天">+</button>')
   $('[data-field=cardCode]').text('MA-****-****-****-****')
+  const term=$('.pk').closest('section').addClass('plan-card')
+  term.find('h2').after('<div class="quote-head"><strong data-field="len"></strong><div>日均<br><b data-field="per"></b> 元</div></div>')
+  $('.day-ruler').insertBefore('.pk')
+  $('.day-ruler').after('<div class="ruler-labels"><span>3 天</span><span>左右拖动选择时长，时间越长日均价格越低</span><span>一年</span></div>')
+  $('.cu1 label').text('自定义天数')
+  $('.cu1 .sub').text('360 天起按一年计价。')
+  $('.od > div').has('[data-field=per]').remove()
+  const groups=$('.fm > section').has('.op')
+  groups.wrapAll('<div class="option-card"></div>')
+  $('.fm .to .bt').removeAttr('style')
+  $('.by .sg2').insertBefore('.by .lead')
  }
  if(key==='purchase'&&prod){
   $('[data-option=pays]').closest('section').remove()

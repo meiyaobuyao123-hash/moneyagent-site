@@ -46,9 +46,12 @@ async function purchase(){
   if(document.activeElement!==custom)custom.value=String(n)
   slide.value=String(allowed.indexOf(n));slide.setAttribute('aria-valuetext',n+' 天')
   const pivot=Math.round(80*Number(slide.value)/354)
-  all('i',ruler).forEach((e,index)=>e.className=index===pivot?'current':index<pivot?'done':'')
+  all('i',ruler).forEach((e,index)=>{
+   e.className=index===pivot?'current':index<pivot?'done':''
+   e.style.height=(23+77*Math.pow(1-index/80,3))+'%'
+  })
   const amount=priceFor(n,conf.price)/100
-  field('tip',n+' 天 '+amount+' 元'+(n>=204?'，再加 '+(conf.price/100-amount)+' 元可升级为一年。':'。'))
+  field('tip',n+' 天 '+amount+' 元'+(n>=204&&n<365&&conf.price/100>amount?'，再加 '+(conf.price/100-amount)+' 元可升级为一年。':'。'))
   field('len',i===3?'一年':n+' 天');field('per',(amount/n).toFixed(2));field('sum',String(amount))
   field('payText',conf.manual?'提交订单':'支付 '+amount+' 元');field('payName',pay?'微信支付':'支付宝')
   field('start',mode==='renew'?'原有效期后顺延':'首次激活时');field('cardL',mode==='renew'?'续费':'付款后生成');field('cardCode','MA-****-****-****-****')

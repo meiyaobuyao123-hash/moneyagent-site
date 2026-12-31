@@ -12,8 +12,6 @@ html[data-hidden] *,html[data-hidden] *:after,.idle *{animation-play-state:pause
 #status:not(:empty){position:fixed;bottom:16px;left:50%;transform:translateX(-50%);max-width:90%;background:#0b1220;color:white;padding:12px 20px;border-radius:16px;z-index:15}
 
 body,.pg,.pg input,.pg button,.pg textarea,.pg select,.pg .m {font-family:'Noto Sans SC Variable',sans-serif;font-variant-numeric:tabular-nums}
-.pg .bt{border-radius:12px;font-weight:500}
-.pg .bt:not(.b2):not(.ghost):not(:disabled){background:linear-gradient(#3A71FF,#1A56F0 60%,#1650E4);color:white;box-shadow:inset 0 1px 0 #ffffff45,0 0 0 1px #1549cf,0 6px 14px -6px #1a56f055}
 .pg :focus-visible{outline:3px solid #1a56f0;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
@@ -32,8 +30,29 @@ body[data-page=purchase] .cu{display:flex;flex-wrap:wrap;gap:12px;flex-direction
 .day-ruler i.current{height:100%;background:#1746c7;width:4px}
 .day-ruler input[type=range]{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:ew-resize;margin:0}
 .day-ruler:focus-within{outline:2px solid #1a56f0;outline-offset:4px}
-body .pg [aria-disabled=true].bt{color:#565e69!important;background:#e6e9f0!important;box-shadow:none;cursor:not-allowed}
 body .pg .l1 img{height:22px;width:auto}
 body .pg [data-field=cardCode]{white-space:nowrap;font-size:clamp(13px,1.65vw,21px);letter-spacing:0}
 @media(max-width:820px){body[data-page=purchase] .pk{grid-template-columns:repeat(3,minmax(0,1fr))}.day-ruler i:nth-child(even){display:none}}
+
+
+/* MoneyAgent V7.4 */
+.pg .bt,.mn .bt,.bt{min-height:48px;padding:0 26px;border:0;border-radius:99px;font-size:16px;font-weight:500;background:#1A56F0;color:white;box-shadow:none;transform:none;white-space:nowrap}
+.pg .bt:hover,.mn .bt:hover,.bt:hover{background:#1246CC}
+.pg .nav .bt,.nav .bt{min-height:32px;height:32px;line-height:32px;padding:0 16px;font-size:14px}
+body .bt:is(.b2,.s5){background:#E9EBEF;color:#1C1D21}
+body .bt:is(.b2,.s5):hover{background:#DDE0E6;color:#1C1D21}
+body .bt.bd2{background:#1D2638;color:white}
+body .bt.bd2:hover{background:#2A3550}
+body :is(.k7,.lc,.dark) .bt.b2{background:#26324A;color:white}
+body :is(.k7,.lc,.dark) .bt.b2:hover{background:#334160}
+body .bt.b3{background:#FCEDEC;color:#C22F2A}
+body .bt.b3:hover{background:#F8DDDB}
+body .bt.ghost{background:transparent;color:#5A5F6A}
+body .bt.ghost:hover{background:#E9EBEF}
+body .bt:is(:disabled,[aria-disabled=true]){background:#ECEEF2!important;color:#8A8F99!important;box-shadow:none;opacity:1;cursor:not-allowed}
+body .bt:active{transform:none}
+body .sg2{border-radius:99px;background:#E4E7ED;box-shadow:none;padding:3px}
+body .sg2 button{border:0;box-shadow:none;background:transparent;border-radius:99px}
+body .sg2 button.on{background:white;box-shadow:none}
+body .pg select{background-color:white;border:1px solid #D5D9E1;border-radius:99px;box-shadow:none}
 

@@ -57,7 +57,7 @@ for(const file of pages){
  }
  if(key==='login')$('[data-view=b] a.bt').text('查看示例授权')
  if(key==='mail'){$('[data-cfg=order]').text('DEMO-01');$('[data-field=code]').text('MA-••••-••••-••••-示例')}
- $('body').prepend('<div class="ma-state" id="preview">功能预览 · 不会付款、发信或激活，暂未开放下载</div>')
+ $('body').prepend('<div class="ma-state" id="preview">功能预览 · 不会付款、发信或激活，暂未开放下载 · 真实资金交易将在后续版本提供</div>')
  fs.writeFileSync(out+'/'+file,$.html())
 }
 const all=fs.readdirSync(out,{recursive:true}).filter(x=>fs.statSync(out+'/'+x).isFile()).sort()

@@ -45,3 +45,38 @@ button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
 @container page (max-width:820px){.by{grid-template-columns:minmax(0,1fr);gap:36px;padding-top:28px;padding-bottom:64px}.pk{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pk button{padding:14px}.pk b{font-size:24px}.oc{padding:10px 14px;gap:0;min-height:68px;flex-direction:column;align-items:flex-start;justify-content:center}.qw{flex-direction:column;gap:24px}.sm3{padding:20px 20px 6px}.sm4{padding:16px 6px 0!important}.cu{padding:16px}}
 
 @container page (min-width:821px){.pk em{white-space:nowrap;letter-spacing:-.02em}}
+
+body[data-page=purchase] :is(.pk button,.oc){background:white;box-shadow:none;border:1px solid #D5D9E1;white-space:nowrap}
+body[data-page=purchase] :is(.pk button,.oc):is(.on,[aria-pressed=true]){background:white;border:2px solid #1A56F0;box-shadow:none}
+body[data-page=purchase] .pk :is(b,span){white-space:nowrap;overflow-wrap:normal}
+body[data-page=purchase] .pk button b{font-size:clamp(13px,1.1vw,16px)}
+@media(min-width:821px) and (max-width:1200px){body[data-page=purchase] .pk{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* V7.4 */
+body[data-page=purchase] main{background:#eef1f5}
+.by{grid-template-columns:minmax(0,1.63fr) minmax(0,1fr);gap:24px}
+.by>div:first-child{position:relative}
+.by .sg2{position:absolute;right:0;top:10px;margin:0;background:#e4e7ed}
+.by aside{margin-top:110px}
+.by .sm3{background:white;padding:0;border-radius:18px;box-shadow:0 8px 22px #2335520d}
+.by .od{padding:0 24px 14px}
+.by .lc{width:100%;box-sizing:border-box}
+.fm .plan-card,.option-card{background:white;padding:26px 30px;border-radius:18px;margin-top:18px;box-shadow:0 8px 22px #2335520b}
+.fm .plan-card{margin-top:30px}
+.quote-head,.ruler-labels{display:flex;align-items:end;justify-content:space-between;gap:8px;font-size:14px;color:#5a5f6a}
+.quote-head{text-align:right}.quote-head strong{font-size:56px;line-height:1.16;color:#1c1d21}.quote-head b{font-size:32px;color:#1c1d21}
+.by .day-ruler{margin:16px 0 8px}.by .day-ruler div{align-items:end;height:116px}.by .day-ruler i{width:4px}
+.by .cu{background:none;padding:0;margin:0}.by .cu1{flex-wrap:wrap;border-top:1px solid #e2e4e9;padding-top:16px;margin-top:12px;gap:8px}
+.by .cu1 input{width:74px;text-align:center}.by .cu1 button{border:none;border-radius:99px}
+.by .cu1 button:hover{background:#e9ebef}
+.option-card{display:grid;gap:28px;grid-template-columns:repeat(auto-fit,minmax(min(100%,238px),1fr))}
+.option-card section{position:relative}.by .op{grid-template-columns:1fr;gap:8px}
+.by .oc{min-height:68px;display:grid;grid-template-columns:20px 1fr;column-gap:12px;row-gap:2px;text-align:left;justify-items:start;padding:10px 16px}
+.by .oc:before{content:'';border:1px solid #d5d9e1;width:16px;height:16px;border-radius:50%;grid-row:span 2;box-sizing:border-box}
+.by .oc[aria-pressed=true]:before{border:5px solid #1a56f0}
+.by .oc span{grid-column:2}.by .oc b{grid-column:2}
+.by .fm .to{display:grid;grid-template-columns:1fr auto;align-items:center;margin:0;border:none;padding:22px 12px}
+.by .to .er{grid-column:1/-1}.by .to button.bt{min-width:190px}
+@media(min-width:1150px){.by .option-card p.sub{position:absolute;top:0;right:0;font-size:11px}}
+@media(max-width:1000px){.by .sg2{position:static;margin:12px 0 0}.by .fm .to{grid-template-columns:1fr}}
+@media(max-width:820px){.by{grid-template-columns:1fr}.by aside{margin:0}.fm .plan-card,.option-card{padding:18px}.quote-head strong{font-size:34px}.ruler-labels span:nth-child(2){display:none}.by .day-ruler div{height:75px}}

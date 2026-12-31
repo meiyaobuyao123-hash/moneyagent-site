@@ -78,6 +78,18 @@ for(const width of (extraWidths?[768,1920]:[1440,390])){
      await p.locator('.day-ruler input').press('End');ok('一年',await p.inputValue('#dn')==='365')
     }
     if(['download','contact','refund'].includes(name))ok(4,await p.locator('header a').evaluateAll(es=>es.filter(x=>x.textContent.trim()==='下载').every(x=>x.pathname==='/moneyagent/download')))
+    if(!live&&!before&&name==='index'){
+     const primary=p.locator('.hw .bt:not(.bd2)').first(),mac=p.locator('.hw .bt.bd2').first()
+     const css=async b=>b.evaluate(n=>{const s=getComputedStyle(n);return [s.backgroundColor,s.backgroundImage,s.borderRadius,s.boxShadow,s.transform].join('|')})
+     record(key+' 首页购买',await css(primary)==='rgb(26, 86, 240)|none|99px|none|none')
+     record(key+' 下载 Mac',await css(mac)==='rgb(29, 38, 56)|none|99px|none|none')
+    }
+    if(!live&&!before&&name==='purchase'){
+     const plan=p.locator('[data-days="365"]')
+     await plan.click()
+     record(key+' 全年差价',!(await p.locator('body').innerText()).includes('再加 0 元'))
+     record(key+' 180 天',await p.locator('[data-days="180"] b').evaluate(e=>{const r=document.createRange();r.selectNodeContents(e);return r.getClientRects().length===1}))
+    }
     if(name==='download')ok(5,await p.getByText('暂未开放下载',{exact:true}).first().isVisible())
     if(['login','recover'].includes(name))ok(8,await p.locator('input').evaluateAll(es=>es.every(e=>!e.value)))
     if(name==='recover'){
