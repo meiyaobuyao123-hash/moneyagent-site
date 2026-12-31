@@ -39,4 +39,4 @@ export function refundable(o:{days:number,amount:number,annual:number},from:numb
  return Math.max(0,o.amount-priceFor(Math.max(rules.minimumDays,Math.ceil((now-from)/DAY)),o.annual))
 }
 export const due=(start:number,end:number,now:number)=>rules.reminders.filter(n=>end-start>n*DAY&&now<end&&Math.ceil((end-now)/DAY)===n)
-export function bj(t:number|Date|null){return t===null?'—':new Date(+t+28800000).toISOString().slice(0,16).replace('T',' ')}
+export function bj(t:number|Date|null|'infinity'){return t==='infinity'||Number(t)===Infinity?'永久':t===null?'—':new Date(+t+28800000).toISOString().slice(0,16).replace('T',' ')}

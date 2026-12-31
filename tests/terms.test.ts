@@ -67,3 +67,8 @@ test('V2 下单时长、篡改价格、找回及未注册退款',async t=>{
   }
  }
 })
+test('永久激活期限不转换无限时间戳',()=>{
+ a.equal(bj(Infinity),'永久')
+ a.equal(bj('infinity'),'永久')
+ a.equal(bj(null),'—')
+})

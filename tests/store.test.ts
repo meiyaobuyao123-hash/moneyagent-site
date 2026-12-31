@@ -35,6 +35,9 @@ test('过期到账、丢失通知、续费退款和发件箱',async t=>{
  const r=await checkout(old.id);await s.accept(r.p,r.sig)
  a.equal(await count("orders where state='issued'"),2)
  await s.transaction(c=>s.requestRefund(c,{order:r.o.order,txn:r.p.transaction}))
+ await s.transaction(c=>s.requestRefund(c,{order:p.order,txn:p.transaction}))
+ await a.rejects(s.transaction(c=>s.refund(c,p.order)),new RegExp('请先退续费单.*'+r.o.order))
+ a.equal(await count("orders where state='issued'"),2)
  channel.refund=async()=>false
  a.equal(await s.transaction(c=>s.refund(c,r.o.order)),false)
  a.equal(await count("licenses where status='active'"),1)

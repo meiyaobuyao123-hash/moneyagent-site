@@ -185,6 +185,11 @@ export function store(cfg:Config){
   const o=await one(c,"select * from orders where id=$1 and state='issued' and refund_request is not null for update",[order])
   check(o&&o.channel===provider.name,'订单不可退款')
   const l=await one(c,'select * from licenses where id=$1 for update',[o.lic])
+  if(!o.renew){
+   // 所有退款都先锁定同一份授权。发码与续费也持有该锁。
+   const renewals=await c.query("select id from orders where renew=$1 and state='issued' order by created,id",[l.id])
+   check(!renewals.rows.length,'请先退续费单 '+renewals.rows.map(row=>row.id).join('、'),409)
+  }
   const amount=refundable(o,o.starts?+o.starts:null,+o.refund_request)
   check(amount>0,'已超出退款范围。')
   let ok=false
@@ -250,7 +255,7 @@ export function store(cfg:Config){
    }
    const row=await one(c,'update licenses set seq=seq+1 where id=$1 returning seq,expires_at,activated',[l.id])
    const mandatory=await one(c,"select version from releases where security and approved and scope='all' order by string_to_array(version,'.')::int[] desc limit 1")
-   return ticket({activated_at:row.activated?Math.floor(+row.activated/1000):undefined,lic:l.id,dev:b.dev,pk:sha(Buffer.from(pub,'base64url')),seq:row.seq,status:l.status,expires_at:row.expires_at?Math.floor(+row.expires_at/1000):null,features:l.features,min_safe_version:mandatory?.version||cfg.minimum,kid:cfg.kid,nonce},cfg.key,Date.now())
+   return ticket({activated_at:row.activated?Math.floor(+row.activated/1000):undefined,lic:l.id,dev:b.dev,pk:sha(Buffer.from(pub,'base64url')),seq:row.seq,status:l.status,expires_at:row.expires_at?Math.floor(+row.expires_at/1000):null,features:l.features,min_safe_version:mandatory?.version||cfg.minimum,kid:cfg.kid,nonce},cfg.key,Date.now(),l.perpetual===true)
   })
   check(result,'授权码或设备验证失败',403)
   return result
