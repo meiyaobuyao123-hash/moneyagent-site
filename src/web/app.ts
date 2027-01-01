@@ -14,13 +14,26 @@ const select=(selector:string,i:number)=>all(selector).forEach((n,j)=>{
 let code='',saved=false
 const enter=(id:string,act:string)=>input(id).onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)el('[data-act="'+act+'"]').click()}
 if(page==='index')home()
+if(page==='download')api('public-release').then(r=>{
+ if(!r||!r.version||!r.hash)return
+ for(const attr of ['size','date','os','hash'])if(r[attr])for(const n of all('[data-cfg="'+attr+'"]'))n.textContent=r[attr]
+ for(const n of all('.sp4 dd:first-of-type,.up .v1').filter(el=>el.matches('.v1')||el.closest('div')?.querySelector('dt')?.textContent==='版本'))n.textContent=r.version
+ for(const a of all('a[data-installer][href]'))a.textContent='下载 '+r.version
+ const title=document.createElement('b')
+ title.textContent=r.notes||'本次未提供更新说明。'
+ const item=document.createElement('li');item.append(title)
+ el('.up ul').replaceChildren(item)
+}).catch(()=>{})
 async function purchase(){
  const conf=await api('init')
  let i=3,mac=0,pay=0,mode=location.hash==='#renew'?'renew':'buy',step='isForm',token=0,receipt:any,quote:any
  const custom=input('#dn'),slide=input('[type=range]'),box=input('#ok'),rc=input('#rc')
  const allowed=[3,7,...Array.from({length:352},(_,i)=>i+8),365]
  const ruler=el('.day-ruler')
+ const yearOnly=conf.plans.length===1&&conf.plans[0]==='year'
  el('[data-custom]').hidden=!conf.plans.includes('custom')
+ for(const item of all('.day-ruler,.ruler-labels'))item.hidden=yearOnly
+ slide.disabled=yearOnly
  const choose=(d:number)=>{
   i=d===3?0:d===7?1:d>=360&&d<=365?3:2
   if(i===2)custom.value=String(d)
@@ -106,10 +119,13 @@ async function purchase(){
  action('paid',async()=>{if(conf.mock)await api('simulate',{});await watch()})
  action('back',()=>{step='isForm';return draw()})
  if(conf.mock){all('[data-act=paid]').forEach(n=>n.textContent='模拟付款');field('scanTip','仅限本机体验，不会真实扣款。')}
+ const requested=Number(new URLSearchParams(location.search).get('days'))
+ if(!yearOnly&&allowed.includes(requested)&&conf.plans.includes(requested===365?'year':requested<8?'short':'custom'))choose(requested)
  await draw()
- if(!location.hash)try{const r=await api('receipt');if(r.state==='pending'){confirmReceipt(r);step='isScan';await draw();await watch()}}catch{}
+ if(!location.hash&&!location.search)try{const r=await api('receipt');if(r.state==='pending'){confirmReceipt(r);step='isScan';await draw();await watch()}}catch{}
 }
 if(page==='purchase')purchase().catch(notice)
+if(page==='login')api('licenses').then(()=>location.replace('/licenses')).catch(()=>{})
 if(page==='login'||page==='success'){
  show('a')
  const email=input('#em'),pin=input('#otp')
@@ -118,13 +134,27 @@ if(page==='login'||page==='success'){
    if(!r.code)throw Error('尚未收到付款，请核对订单。')
    code=r.code;field('code',code);field('copyText','复制');field('order',r.id)
    field('paid','付款成功，'+r.amount/100+' 元，'+(r.days===365?'一年':r.days+' 天'))
-   field('deadline',r.deadline);el('main').hidden=false
+   const activate=el<HTMLAnchorElement>('main a[href="/activate"]')
+   if(r.renew){
+    saved=true
+    el('main h1').textContent='续费成功'
+    el('main .lead').textContent='授权码尾号 '+code.slice(-4)+'，新的到期时间为 '+r.until+'。'
+    el('main .cb').hidden=true
+    el('[data-field=deadline]').parentElement!.textContent='订单号 '+r.id
+    activate.href='/licenses';activate.textContent='我的授权'
+   }else{
+    field('deadline',r.deadline)
+    if(/^MA-([A-Z0-9]{4}-){3}[A-Z0-9]{4}$/.test(code))activate.href='/activate#'+code
+   }
+   el('main').hidden=false
   }).catch(notice)
   addEventListener('beforeunload',e=>{if(code&&!saved){e.preventDefault();e.returnValue=true}})
  }
  email.oninput=()=>notice(/@(gmial|gmai|gamil)\.com$/i.test(email.value)?'邮箱域名可能有误，请核对。':'')
  const send=async()=>{
-  await api('pin',{email:email.value});field('mail',email.value);show('b');pin.focus()
+  const r=await api('pin',{email:email.value})
+  if(!r.ok){notice('本次未发送，请等 '+r.waitSeconds+' 秒再试。');return}
+  field('mail',email.value);show('b');pin.focus()
   const b=el<HTMLButtonElement>('[data-act=resend]');if(b){b.disabled=true;setTimeout(()=>b.disabled=false,60000)}
  }
  const login=async()=>{
@@ -157,7 +187,7 @@ if(page==='recover'){
 action('copy',async()=>{await navigator.clipboard.writeText(code);saved=true;field('copyText','已复制');notice('已复制')})
 if(page==='activate'){
  const fragment=location.hash.slice(1);history.replaceState(null,'',location.pathname)
- if(/^MA-([A-Z0-9]{4}-){3}[A-Z0-9]{4}$/.test(fragment))el('#open').onclick=()=>location.assign('moneyagent://activate#'+fragment)
+ if(/^MA-([A-Z0-9]{4}-){3}[A-Z0-9]{4}$/.test(fragment))el('#open').onclick=()=>location.assign('moneyagent://activate#'+fragment.slice(3).replaceAll('-',''))
 }
 if(page==='licenses'){
  action('saveCode',async()=>{await api('save',{code:input('#saveCode').value});location.reload()})
@@ -248,7 +278,7 @@ if(page==='contact'&&document.querySelector('.contact-form')){
  select('.fm7 .s7 button',topic)
  action('contact',async()=>{
   if(!input('#q2').reportValidity())return
-  await api('support',{topic,mail:input('#q2').value,order:input('#q3').value,message:input('#q4').value})
+  await api('support',{topic,mail:input('#q2').value,order:input('#q3').value.trim(),message:input('#q4').value})
   input('#q4').value='';notice('问题已提交，请留意邮箱。')
  })
 }

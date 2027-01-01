@@ -52,17 +52,18 @@ export function users(app:FastifyInstance,s:Store){
  })
  app.post('/api/pin',async r=>{
   const begin=Date.now(),address=email((r.body as any)?.email),owner=s.emailId(address)
-  await s.transaction(async c=>{
+  const waitSeconds=await s.transaction(async c=>{
    await c.query('select pg_advisory_xact_lock(hashtext($1))',[owner])
-   const n=await one(c,"select count(*) n,coalesce(max(at)>now()-interval '60 seconds',false) recent from sends where owner=$1 and at>now()-interval '1 hour'",[owner])
-   if(n.recent||+n.n>=5)return
+   const n=await one(c,"select ceil(extract(epoch from greatest(max(at)+interval '60 seconds',case when count(*)>=5 then min(at)+interval '1 hour' end)-now())) as remaining from sends where owner=$1 and at>now()-interval '1 hour'",[owner])
+   if(+n.remaining>0)return Number(n.remaining)
    const pin=randomInt(1000000).toString().padStart(6,'0')
    await c.query('insert into sends(owner) values($1)',[owner])
    await c.query("insert into pins(owner,digest,expires) values($1,$2,now()+interval '10 minutes') on conflict(owner) do update set tries=0,expires=excluded.expires,digest=excluded.digest",[owner,v.mac('pin/'+owner,pin)])
    await s.mail(c,address,'登录验证码',{pin})
+   return 0
   })
   await wait(Math.max(0,150-Date.now()+begin))
-  return {ok:true}
+  return waitSeconds?{ok:false,waitSeconds}:{ok:true}
  })
  app.post('/api/login',async(r,rep)=>{
   const b=r.body as any,owner=s.emailId(b.email)
@@ -116,7 +117,7 @@ export function users(app:FastifyInstance,s:Store){
   const to=email(cfg.contact),b=r.body as any
   check(b&&Number.isInteger(b.topic)&&b.topic>=0&&b.topic<4)
   const address=email(b.mail)
-  check(typeof b.order==='string'&&/^[0-9-]{0,32}$/.test(b.order),'请填写数字订单号或留空。')
+  check(typeof b.order==='string'&&(uuid(b.order)||/^(?:[0-9][0-9-]{0,31})?$/.test(b.order)),'请填写官网订单号或付款交易单号，也可以留空。')
   check(safeQuestion(b.message)&&!/[a-z0-9_-]{24,}/i.test(address),'请描述问题，移除疑似密钥、私钥或助记词的内容后再提交。')
   const topic=['付款与授权','安装与更新','策略与交易','其他'][b.topic]
   await s.transaction(c=>s.mail(c,to,'客服问题',{message:[topic,address,b.order,b.message].join('\n')}))

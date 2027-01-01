@@ -129,7 +129,7 @@ export function store(cfg:Config){
  async function receipt(c:Tx,cookie:string){
   const o=await one(c,"select o.*,l.sealed,l.code_hash,l.expires_at,l.activation_limit,l.status from orders o left join licenses l on o.lic=l.id where receipt=$1 and coalesce(paid,o.created)>now()-interval '24 hours'",[v.mac('receipt',cookie)])
   check(o,'凭付款记录找回授权码。',401)
-  return {id:o.id,state:o.state,expires:o.created.getTime()+900000,amount:o.amount,days:o.days,deadline:bj(o.activation_limit),until:bj(o.expires_at),code:o.state==='issued'&&o.status==='active'&&o.issued_hash===o.code_hash?display(v.open('license/'+o.lic,o.sealed)):null}
+  return {id:o.id,renew:!!o.renew,state:o.state,expires:o.created.getTime()+900000,amount:o.amount,days:o.days,deadline:bj(o.activation_limit),until:bj(o.expires_at),code:o.state==='issued'&&o.status==='active'&&o.issued_hash===o.code_hash?display(v.open('license/'+o.lic,o.sealed)):null}
  }
  async function recover(b:any,ip:string){
   const begin=Date.now()

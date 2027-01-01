@@ -28,3 +28,9 @@ export function beijingMinute(value:string | null | undefined){
  if(!/(Z|[+-]\d\d:\d\d)$/.test(value)||!Number.isFinite(Date.parse(value)))return '—'
  return beijing(value).slice(0,16)
 }
+
+export function publicRelease(row:any){
+ if(!row||!/^\d+\.\d+\.\d+$/.test(row.version)||!/^[0-9a-f]{64}$/.test(row.sha)||!Number.isSafeInteger(+row.bytes)||+row.bytes<=0)return null
+ const date=beijingMinute(row.issued)
+ return {version:row.version,hash:row.sha,size:(+row.bytes/1048576).toFixed(1)+' MiB',date,notes:String(row.notes||'').slice(0,4096),os:row.min_os}
+}

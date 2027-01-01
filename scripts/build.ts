@@ -93,8 +93,11 @@ for(const key of [...Object.keys(titles),...Object.keys(supplementary)]){
   $('[data-act=go]').text('提交订单')
   $('[data-view=isScan]').html('<div class="qr"><h2 tabindex="-1" class="h3">订单已提交</h2><p>请将订单号提供给客服，核实收款后此页自动显示授权码。</p><p>订单号 <b data-field="number"></b></p><p>联系客服 <b data-field="contact"></b></p></div>')
   $('[data-option=plans]').slice(0,5).attr('disabled','').find('[data-field]').text('暂未开放');$('[data-custom]').attr('hidden','')
+  $('.day-ruler,.ruler-labels,[data-custom]').attr('hidden','').css('display','none')
+  $('input[type=range]').attr('disabled','')
   $('[data-field=sum]').text(site.price)
  }
+ if(key==='download')$('a[href="/api/download"]').attr('data-installer','')
  if(!prod)$('a[href="/api/download"]').removeAttr('href').attr('aria-disabled','true').text('暂未开放下载')
  if(key==='login'||key==='recover')$('input').removeAttr('value')
  if(key==='recover')$('#no').attr('placeholder','请粘贴账单中的单号')

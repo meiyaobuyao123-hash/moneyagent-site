@@ -15,10 +15,12 @@ export async function api(name:string,form:any={}):Promise<any>{
  case 'simulate':paid=true;return {}
  case 'receipt':return document.body.dataset.page==='success'||paid?receipt:{state:expires?'pending':'none',expires}
  case 'renew-info':return sample
- case 'licenses':return demoData
+ case 'licenses':if(document.body.dataset.page==='login')throw Error('预览登录');return demoData
  case 'reveal':case 'recover':return receipt
  case 'dashboard':return demoData
- case 'save':case 'pin':case 'login':case 'logout':case 'refund':return {}
+ case 'pin':return {ok:true}
+ case 'public-release':return null
+ case 'save':case 'login':case 'logout':case 'refund':return {}
  default:throw Error('仅供预览，不会执行实际操作。')
  }
 }

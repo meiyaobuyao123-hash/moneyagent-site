@@ -1,3 +1,4 @@
+import {publicRelease} from './public-config.ts'
 import type {FastifyInstance} from 'fastify'
 import {createPublicKey,verify,createHash} from 'node:crypto'
 import {open} from 'node:fs/promises'
@@ -33,6 +34,13 @@ export function releases(app:FastifyInstance,s:Store,root:string){
    return rep.type('application/octet-stream').header('Content-Length',end-start+1).send(file.createReadStream({start,end,autoClose:true}))
   }catch(e){await file.close();throw e}
  }
+ app.get('/api/public-release',async(_r,rep)=>{
+  const row=(await cfg.pool.query(files+" and scope='all'"+order+' limit 1')).rows[0]
+  rep.header('Cache-Control','no-store')
+  const release=publicRelease(row)
+  check(release,'尚无可用的正式安装包。',404)
+  return release
+ })
  app.get('/api/download',async(r,rep)=>{
   const latest=(await cfg.pool.query(files+" and scope='all'"+order+' limit 1')).rows[0]
   return download(latest,r,rep)

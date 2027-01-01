@@ -23,7 +23,7 @@ s=s.replace(/addEventListener\('beforeunload'.*$/m,'').replace("const txn=prompt
  .replace('仅限本机体验，不会真实扣款。','仅供体验，不会真实扣款。')
  .replace("field('payText',conf.manual?'提交订单':'支付 '+amount+' 元')","field('payText','模拟支付 '+amount+' 元')")
  .replace("notice('申请已提交，请等待审核。')","notice('演示模式不会发起退款。')")
- .replace("await api('pin',{email:email.value});field('mail',email.value);show('b');pin.focus()", "notice('功能预览不发送验证码。');show('b');pin.focus()")
+ .replace("const r=await api('pin',{email:email.value})","notice('功能预览不发送验证码。');const r={ok:true}")
  .replace(/'\/(purchase|licenses|login|activate|success|download)/g,"'/moneyagent/$1")
 const init=[
  'document.querySelectorAll("details.menu a").forEach(a=>a.addEventListener("click",()=>a.closest("details")?.removeAttribute("open")));',

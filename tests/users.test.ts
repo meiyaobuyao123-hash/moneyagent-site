@@ -20,7 +20,7 @@ export function visitor(app:ReturnType<typeof api>,admin=false){
  return req
 }
 test('G11 有无授权的请求状态、内容和计时对照',async t=>{
- const {s,to,done}=await setup(),app=api(s);t.after(async()=>{await app.close();await done()})
+ const {s,to,done,count:countRows}=await setup(),app=api(s);t.after(async()=>{await app.close();await done()})
  await s.transaction(c=>s.provision(c,to))
  const req=visitor(app)
  const groups:[number[],number[]]=[[],[]]
@@ -29,10 +29,16 @@ test('G11 有无授权的请求状态、内容和计时对照',async t=>{
   const begin=performance.now()
   const reply=await req('pin',{email:addresses[k]})
   const elapsed=performance.now()-begin
-  a.deepEqual(reply,{code:200,body:{ok:true}})
+  if(!i)a.deepEqual(reply,{code:200,body:{ok:true}})
+  else{
+   const remaining=reply.body.waitSeconds
+   a.ok(Number.isInteger(remaining)&&remaining>0&&remaining<=60)
+   a.deepEqual(reply,{code:200,body:{ok:false,waitSeconds:remaining}})
+  }
   a.ok(elapsed>=148)
   groups[k].push(elapsed)
  }
+ a.equal(await countRows('sends'),2)
  const medians=groups.map(g=>g.sort((x,y)=>x-y)[6])
  t.diagnostic('G11 ms ordered and absent '+medians.map(x=>x.toFixed(1)).join(' / '))
  a.ok(Math.abs(medians[0]-medians[1])<10)
@@ -259,4 +265,16 @@ test('后台七页要求有效会话，退出后和伪造的会话均不得进�
  }
  const r=await app.inject({url:'/does-not-exist',headers:{host:'localhost'}})
  a.equal(r.statusCode,404);a.match(r.body,/404/)
+})
+
+test('3-8 客服接受官网生成的订单号与数字交易单号，拒绝标签',async t=>{
+ const z=await setup(),s=store({...z.s.cfg,contact:'help@example.invalid',channel:manual}),app=api(s)
+ t.after(async()=>{await app.close();await z.done()})
+ const user=visitor(app)
+ const order=await user('orders',{mode:'buy',...s.terms({kind:'year',days:365}),chip:'apple',consent:true})
+ a.equal(order.code,200)
+ const ask=(number:string)=>user('support',{topic:0,mail:'buyer@example.invalid',order:number,message:'请核对这笔订单的状态。'})
+ a.equal((await ask(order.body.number)).code,200)
+ a.equal((await ask('2027010111223344556677889900')).code,200)
+ a.equal((await ask('<b>123</b>')).code,400)
 })
