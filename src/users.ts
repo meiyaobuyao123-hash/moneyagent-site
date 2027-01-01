@@ -1,3 +1,4 @@
+import {guest,config,updateSales} from './sales.ts'
 import {bj,rules} from './terms.ts'
 import {randomInt,randomBytes,randomUUID,createHmac,argon2} from 'node:crypto'
 import type {FastifyInstance,FastifyRequest,FastifyReply} from 'fastify'
@@ -18,9 +19,9 @@ export function base32(buf:Buffer){
  const bits=Array.from(buf,x=>x.toString(2).padStart(8,'0')).join('')
  return bits.match(/.{1,5}/g)!.map(x=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'[parseInt(x.padEnd(5,'0'),2)]).join('')
 }
-export async function setupToken(s:Store){
+export async function setupToken(s:Store,minutes=15){
  const token=id()
- const result=await s.cfg.pool.query("insert into admins(id,setup,expires) values(1,$1,now()+interval '15 minutes') on conflict(id) do update set setup=excluded.setup,seed=null,expires=excluded.expires where admins.pass is null returning id",[s.v.mac('setup',token)])
+ const result=await s.cfg.pool.query("insert into admins(id,setup,expires) values(1,$1,now()+$2*interval '1 minute') on conflict(id) do update set setup=excluded.setup,seed=null,expires=excluded.expires where admins.pass is null returning id",[s.v.mac('setup',token),minutes])
  check(result.rowCount===1,'已经初始化')
  return token
 }
@@ -33,15 +34,15 @@ export function safeQuestion(value:unknown){
 export function users(app:FastifyInstance,s:Store){
  const {v,cfg}=s
  const token=(r:FastifyRequest)=>v.mac('session',r.cookies[sessionKey]||'')
- const signIn=async(c:Tx,rep:FastifyReply,owner:string,admin=false)=>{
+ const signIn=async(c:Tx,rep:FastifyReply,owner:string,admin=false,trial:string|null=null)=>{
   const key=id(),duration=admin?1800:86400
-  await c.query("insert into sessions(id,owner,admin,expires) values($1,$2,$3,now()+$4*interval '1 second')",[v.mac('session',key),owner,admin,duration])
+  await c.query("insert into sessions(id,owner,admin,expires,trial_id) values($1,$2,$3,now()+$4*interval '1 second',$5)",[v.mac('session',key),owner,admin,duration,trial])
   rep.setCookie(sessionKey,key,{path:'/',httpOnly:true,secure:true,sameSite:'lax',maxAge:admin?undefined:duration})
   return {ok:true}
  }
  const session=async(c:Tx,r:FastifyRequest,admin=false)=>{
   const x=await one(c,"select *,now()-verified<interval '10 minutes' as fresh from sessions where id=$1 and admin=$2 and expires>now() for update",[token(r),admin])
-  check(x,'请登录后再试。',401)
+  check(x&&x.trial_id===guest(r),'请登录后再试。',401)
 
   if(admin)await c.query("update sessions set expires=now()+interval '30 minutes' where id=$1",[x.id])
   return x.owner
@@ -50,8 +51,11 @@ export function users(app:FastifyInstance,s:Store){
   await cfg.pool.query('delete from sessions where id=$1',[token(r)])
   rep.clearCookie(sessionKey,{path:'/',secure:true,httpOnly:true,sameSite:'lax'});return {ok:true}
  })
- app.post('/api/pin',async r=>{
-  const begin=Date.now(),address=email((r.body as any)?.email),owner=s.emailId(address)
+ app.post('/api/pin',{config:{rateLimit:{max:cfg.dynamic?12:180,timeWindow:60000}}},async r=>{
+  const trial=guest(r)
+  check(!cfg.dynamic||trial||(await config(s)).login,'登录暂未开放，可凭授权码激活。',403)
+  let shown:string|undefined
+  const begin=Date.now(),address=email((r.body as any)?.email),owner=s.emailId(address,trial)
   const waitSeconds=await s.transaction(async c=>{
    await c.query('select pg_advisory_xact_lock(hashtext($1))',[owner])
    const n=await one(c,"select ceil(extract(epoch from greatest(max(at)+interval '60 seconds',case when count(*)>=5 then min(at)+interval '1 hour' end)-now())) as remaining from sends where owner=$1 and at>now()-interval '1 hour'",[owner])
@@ -59,14 +63,14 @@ export function users(app:FastifyInstance,s:Store){
    const pin=randomInt(1000000).toString().padStart(6,'0')
    await c.query('insert into sends(owner) values($1)',[owner])
    await c.query("insert into pins(owner,digest,expires) values($1,$2,now()+interval '10 minutes') on conflict(owner) do update set tries=0,expires=excluded.expires,digest=excluded.digest",[owner,v.mac('pin/'+owner,pin)])
-   await s.mail(c,address,'登录验证码',{pin})
+   if(trial)shown=pin;else await s.mail(c,address,'登录验证码',{pin})
    return 0
   })
   await wait(Math.max(0,150-Date.now()+begin))
-  return waitSeconds?{ok:false,waitSeconds}:{ok:true}
+  return waitSeconds?{ok:false,waitSeconds}:{ok:true,trialPin:shown}
  })
  app.post('/api/login',async(r,rep)=>{
-  const b=r.body as any,owner=s.emailId(b.email)
+  const b=r.body as any,owner=s.emailId(b.email,guest(r))
   const ok=await s.transaction(async c=>{
    const p=await one(c,'select * from pins where owner=$1 and expires>now() and tries<5 for update',[owner])
    if(!p)return null
@@ -75,7 +79,7 @@ export function users(app:FastifyInstance,s:Store){
    }
    await c.query('delete from pins where owner=$1',[owner])
    await c.query('insert into accounts values($1,$2) on conflict do nothing',[owner,v.seal('email',email(b.email))])
-   return signIn(c,rep,owner)
+   return signIn(c,rep,owner,false,guest(r))
   })
   check(ok,'验证码无效或已过期，请重新发送。',403);return ok
  })
@@ -83,7 +87,7 @@ export function users(app:FastifyInstance,s:Store){
   const result=await c.query(`select l.*,d.model,d.seen,d.version,
   (select json_agg(json_build_object('id',id,'days',days,'amount',amount,'paid',paid,'state',state) order by paid)
    from orders where lic=l.id) history from licenses l left join devices d on d.lic=l.id
-   where ($1::text is null or l.email_hash=$1) order by l.created desc`,[owner||null])
+   where (($1::text is null and l.trial_id is null) or l.email_hash=$1) order by l.created desc`,[owner||null])
   return result.rows.map(x=>({id:x.id,mail:x.email?mask(v.open('email',x.email)):'—',suffix:x.suffix,status:x.status,until:bj(x.expires_at),model:x.model,seen:bj(x.seen),version:x.version,features:x.features,start:bj(x.activated),history:x.history||[],orderId:x.history?.[0]?.id,order:(x.history||[]).map((a:any)=>a.days+' 天，¥'+a.amount/100).join(' / ')}))
  }
  app.get('/api/licenses',r=>s.transaction(async c=>{
@@ -92,12 +96,12 @@ export function users(app:FastifyInstance,s:Store){
  }))
  app.post('/api/save',r=>s.transaction(async c=>{
   const owner=await session(c,r)
-  const l=await s.lookup(c,(r.body as any).code)
+  const l=await s.lookup(c,(r.body as any).code,guest(r))
   check(!l.email_hash||l.email_hash===owner,'授权码已存入另一个账户，请联系客服。',409)
   if(!l.email_hash){
    const {address}=await one(c,'select address from accounts where owner=$1',[owner])
    await c.query('update licenses set email_hash=$2,email=$3 where id=$1',[l.id,owner,address])
-   await s.mail(c,v.open('email',address),'授权码',{code:display(v.open('license/'+l.id,l.sealed)),until:bj(l.expires_at)})
+   if(!guest(r))await s.mail(c,v.open('email',address),'授权码',{code:display(v.open('license/'+l.id,l.sealed)),until:bj(l.expires_at)})
   }
   return {ok:true}
  }))
@@ -113,14 +117,17 @@ export function users(app:FastifyInstance,s:Store){
   await c.query('update admins set last_step=$1 where id=1',[now])
  }
  app.post('/api/support',{config:{rateLimit:{max:3,timeWindow:600000}}},async r=>{
-  check(cfg.contact,'尚未开放客服邮件。',404)
-  const to=email(cfg.contact),b=r.body as any
+  const contact=cfg.dynamic?(await config(s)).contact:cfg.contact,b=r.body as any
   check(b&&Number.isInteger(b.topic)&&b.topic>=0&&b.topic<4)
   const address=email(b.mail)
   check(typeof b.order==='string'&&(uuid(b.order)||/^(?:[0-9][0-9-]{0,31})?$/.test(b.order)),'请填写官网订单号或付款交易单号，也可以留空。')
   check(safeQuestion(b.message)&&!/[a-z0-9_-]{24,}/i.test(address),'请描述问题，移除疑似密钥、私钥或助记词的内容后再提交。')
   const topic=['付款与授权','安装与更新','策略与交易','其他'][b.topic]
-  await s.transaction(c=>s.mail(c,to,'客服问题',{message:[topic,address,b.order,b.message].join('\n')}))
+  await s.transaction(async c=>{
+   const message=[topic,address,b.order,b.message].join('\n'),ref=randomUUID()
+   await c.query('insert into support_inbox(id,payload) values($1,$2)',[ref,v.seal('support/'+ref,message)])
+   if(contact&&!guest(r))await s.mail(c,email(contact),'客服问题',{message})
+  })
   return {ok:true}
  })
  const tight={config:{rateLimit:{max:8,timeWindow:60000}}}
@@ -138,12 +145,37 @@ export function users(app:FastifyInstance,s:Store){
   await c.query('update admins set pass=$1,setup=null,expires=null where id=1',[salt+'.'+await password(b.password,salt)])
   return signIn(c,rep,'owner',true)
  }))
+ if(cfg.dynamic){
+  app.get('/admin/api/sales',r=>s.transaction(async c=>{
+   await session(c,r,true)
+   const items=(await c.query('select * from support_inbox order by received desc limit 100')).rows
+   const state=await one(c,'select company,contact,filing,manual,selling,smtp is not null as login,modified from sales_config where id=1')
+   return {...state,messages:items.map(i=>({at:bj(i.received),body:v.open('support/'+i.id,i.payload)}))}
+  }))
+  app.post('/admin/api/sales',tight,r=>s.transaction(async c=>{
+   await session(c,r,true)
+   const b=r.body as any
+   await second(c,await one(c,'select * from admins where id=1 for update'),b.pin)
+   return updateSales(s,c,b)
+  }))
+ }
  app.post('/admin/api/login',tight,async(r,rep)=>s.transaction(async c=>{
+  const bucket=v.mac('admin-ip',r.ip)
+  await c.query('select pg_advisory_xact_lock(hashtext($1))',[bucket])
+  check(!await one(c,'select 1 from security_failures where bucket=$1 and attempts>=5 and until_ts>now()',[bucket]),'登录已锁定，请在 15 分钟后重试。',429)
   const x=await one(c,'select * from admins where id=1 and pass is not null for update'),b=r.body as any
-  check(x&&typeof b.password==='string'&&b.password.length<=128,'登录失败。',403)
-  const [salt,hash]=x.pass.split('.')
-  check(eq(await password(b.password,salt),hash),'登录失败。',403)
-  await second(c,x,b.pin);return signIn(c,rep,'owner',true)
+  try{
+   check(x&&typeof b?.password==='string'&&b.password.length<=128,'登录失败。',403)
+   const [salt,hash]=x.pass.split('.')
+   check(eq(await password(b.password,salt),hash),'登录失败。',403)
+   await second(c,x,b.pin)
+  }catch{
+   const failed=await one(c,"insert into security_failures values($1,1,now()+interval '15 minutes') on conflict(bucket) do update set attempts=case when security_failures.until_ts<=now() then 1 else security_failures.attempts+1 end,until_ts=excluded.until_ts returning attempts",[bucket])
+   if(failed.attempts>=5)await c.query("insert into attention(ref,why) values($1,'后台连续登录失败，来源已锁定 15 分钟') on conflict do nothing",[randomUUID()])
+   rep.code(403);return {error:'登录失败。'}
+  }
+  await c.query('delete from security_failures where bucket=$1',[bucket])
+  return signIn(c,rep,'owner',true)
  }))
  if(s.cfg.experience&&!s.cfg.prod){
   app.post('/admin/api/trial',r=>s.transaction(async c=>{
@@ -171,9 +203,9 @@ export function users(app:FastifyInstance,s:Store){
   await session(c,r,true)
   const get=async(sql:string)=>(await c.query(sql)).rows
   const items=await rows(c)
-  const stats=await one(c,"select count(*) filter(where l.created>=date_trunc('day',now(),'Asia/Shanghai')) sold, count(*) filter(where model is not null) bound,count(*) filter(where model is null) idle,count(*) filter(where seen>=date_trunc('day',now(),'Asia/Shanghai')) checked from licenses l left join devices d on d.lic=l.id")
-  return {experience:s.cfg.experience&&!s.cfg.prod,items,terms:await get("select case days when 365 then '一年' when 7 then '7 天' when 3 then '3 天' else '自定义' end as label,count(*) n from orders where paid>=date_trunc('day',now(),'Asia/Shanghai')-interval '29 days' group by 1"),versions:await get("select version,count(*) n from devices group by version order by n desc"),stats:Object.values(stats),total:items.length,
-   daily:await get("select to_char(day at time zone 'Asia/Shanghai','MM-DD') as day, (select count(*) from orders where paid>=day and paid<day+interval '1 day') n from generate_series(date_trunc('day',now(),'Asia/Shanghai')-interval '29 days',date_trunc('day',now(),'Asia/Shanghai'),interval '1 day') day"),
+  const stats=await one(c,"select count(*) filter(where l.created>=date_trunc('day',now(),'Asia/Shanghai')) sold, count(*) filter(where model is not null) bound,count(*) filter(where model is null) idle,count(*) filter(where seen>=date_trunc('day',now(),'Asia/Shanghai')) checked from licenses l left join devices d on d.lic=l.id where l.trial_id is null")
+  return {dynamic:cfg.dynamic,experience:s.cfg.experience&&!s.cfg.prod,items,terms:await get("select case days when 365 then '一年' when 7 then '7 天' when 3 then '3 天' else '自定义' end as label,count(*) n from orders where trial_id is null and paid>=date_trunc('day',now(),'Asia/Shanghai')-interval '29 days' group by 1"),versions:await get("select version,count(*) n from devices where lic in (select id from licenses where trial_id is null) group by version order by n desc"),stats:Object.values(stats),total:items.length,
+   daily:await get("select to_char(day at time zone 'Asia/Shanghai','MM-DD') as day, (select count(*) from orders where trial_id is null and paid>=day and paid<day+interval '1 day') n from generate_series(date_trunc('day',now(),'Asia/Shanghai')-interval '29 days',date_trunc('day',now(),'Asia/Shanghai'),interval '1 day') day"),
    attention:await get("select why,at,ref from attention order by at desc limit 40"),
    orders:await get(`select id,state,amount,created,lic,channel,renew,txn,refund_request,days from orders
     where state in ('pending','review','paid') or (refund_request is not null and state='issued')

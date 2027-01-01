@@ -218,6 +218,7 @@ function render(d:any){
 
  }
  if(page==='audit')for(const a of d.audit)row(el('#extras'),beijing(a.at),names[a.action]||a.action,a.reason)
+ if(d.dynamic&&page==='settings')sales().catch(notice)
  if(page==='settings')row(el('#extras'),'闲置 30 分钟后自动退出',button('退出登录',async()=>{await api('logout',{});location.replace('/admin/adminlogin')}))
 }
 if(page==='adminlogin')login().catch(notice)
@@ -235,4 +236,42 @@ function trial(){
   }))
  }
  card.append(output);main.prepend(card)
+}
+
+async function sales(){
+ const state=await api('sales'),root=el('#extras')
+ const heading=(label:string)=>{const h=document.createElement('h2');h.textContent=label;h.className='h3';root.append(h)}
+ heading('销售设置')
+ const fields=document.createElement('form')
+ fields.onsubmit=e=>e.preventDefault()
+ for(const [key,label] of Object.entries({company:'主体名称',contact:'客服邮箱',filing:'备案号（可不填）'})){
+  input(fields,label,key,'text',false).value=state[key]
+ }
+ const manual=input(fields,'人工核对收款','manual','checkbox',false);manual.checked=state.manual
+ const otp=input(fields,'动态验证码','pin')
+ otp.inputMode='numeric';otp.autocomplete='one-time-code'
+ const link=document.createElement('output')
+ const submit=(command:string,extra:()=>object=()=>({}))=>async()=>{
+  try{
+   const r=await api('sales',{command,pin:otp.value,...extra()})
+   if(r.link)link.textContent=r.link
+   else location.reload()
+  }catch(error){notice(error)}finally{otp.value=''}
+ }
+ root.append(fields)
+ row(root,button('保存销售设置',submit('details',()=>({company:fields.elements.namedItem('company') instanceof HTMLInputElement?(fields.elements.namedItem('company') as HTMLInputElement).value:'',contact:(fields.elements.namedItem('contact') as HTMLInputElement).value,filing:(fields.elements.namedItem('filing') as HTMLInputElement).value,manual:manual.checked}))),
+  button(state.selling?'暂停销售':'开始销售',submit(state.selling?'pause':'start')))
+ heading('发信邮箱')
+ row(root,state.login?'已填写':'尚未填写',beijing(state.modified))
+ const smtp=document.createElement('form');smtp.onsubmit=e=>e.preventDefault()
+ for(const [key,label] of Object.entries({host:'服务器（端口 465）',user:'账号',password:'密码',from:'发件邮箱'})){
+  input(smtp,label,key,key==='password'?'password':'text').autocomplete='off'
+ }
+ root.append(smtp)
+ row(root,button('发送测试邮件并保存',submit('smtp',()=>Object.fromEntries(new FormData(smtp)))))
+ heading('体验购买')
+ row(root,button('生成一次性链接',submit('invite')),button('停用全部体验授权',submit('revoke')))
+ root.append(link)
+ heading('客服消息')
+ for(const m of state.messages)row(root,m.at,m.body)
 }

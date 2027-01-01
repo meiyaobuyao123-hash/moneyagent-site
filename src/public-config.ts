@@ -4,6 +4,11 @@ export function price(raw:string|undefined){
  return Number(raw)
 }
 export function productionSite(env:NodeJS.ProcessEnv){
+ if(env.EDGE==='nginx'){
+  if(env.MERCHANT_ID||env.MODE!=='production')throw Error('请使用销售设置')
+  const fen=String(price(env.PRICE_FEN||'20000')),money='¥'+(Number(fen)/100).toFixed(2)
+  return {priceFen:fen,renewalFen:fen,price:money,renewal:money,company:'MoneyAgent',contact:'',filing:'',order:'—',date:'—',hash:'—',size:'—',os:'Apple 芯片',version:'安装包准备中',qr:'',reviewed:true,merchantReady:false}
+ }
  const required=(name:string)=>{
   const value=env[name]?.trim()
   if(!value||value.length>160||/[<>\r\n]|待定|占位|主体名称|发布后填|下单后生成|未配置|付款二维码|备案号|TODO|example\.com/i.test(value))throw Error('禁止正式构建，请核对 '+name)

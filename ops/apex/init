@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+cd /srv/moneyagent-production
+umask 077
+secrets=/etc/moneyagent-production
+test -d "$secrets"
+test ! -e "$secrets/lease"
+test ! -e /etc/systemd/system/moneyagent-db.service
+test ! -e /etc/systemd/system/moneyagent-site.service
+for f in admin database;do openssl rand -hex 32 >"$secrets/$f";done
+for f in storage backup;do openssl rand -out "$secrets/$f" 32;done
+openssl genpkey -algorithm ed25519 -out "$secrets/lease"
+openssl pkey -in "$secrets/lease" -pubout -outform der -out "$secrets/main.pub"
+install -m644 current/ops/apex/moneyagent-{db,site}.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now moneyagent-db.service
+/bin/bash current/ops/apex/admin-db migrate
+systemctl enable --now moneyagent-site.service

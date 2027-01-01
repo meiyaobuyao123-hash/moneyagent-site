@@ -11,15 +11,20 @@ export function releases(app:FastifyInstance,s:Store,root:string){
  const order=" order by issued desc,string_to_array(version,'.')::int[] desc"
  const files="select * from releases where approved and signature is not null and issued is not null and sha is not null"
  const includes=(row:any,lic:any)=>visible(row.scope,lic.id,lic.tester)
+ const verified=new Map<string,string>()
  async function download(row:any,r:any,rep:any){
   check(row&&/^[a-f0-9]{64}$/.test(row.sha)&&/^\d+\.\d+\.\d+$/.test(row.version),'尚无可用的正式安装包。',404)
   const file=await open(resolve(root,row.sha+'.dmg'),'r')
   try{
-   const {size}=await file.stat()
+   const {size,mtimeMs,ctimeMs,ino,dev}=await file.stat()
    check(size===+row.bytes&&size>0,'文件大小不符。',503)
+   const fingerprint=[dev,ino,size,mtimeMs,ctimeMs].join('/')
+   if(verified.get(row.sha)!==fingerprint){
    const h=createHash('sha256')
    for await(const x of file.createReadStream({autoClose:false,start:0}))h.update(x)
    check(h.digest('hex')===row.sha,'文件校验失败。',503)
+   verified.set(row.sha,fingerprint)
+   }
    const range=r.headers.range
    let start=0,end=size-1
    rep.header('Accept-Ranges','bytes').header('Content-Disposition','attachment; filename="MoneyAgent_'+row.version+'_aarch64.dmg"')

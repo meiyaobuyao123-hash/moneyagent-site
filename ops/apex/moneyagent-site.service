@@ -1,0 +1,26 @@
+[Unit]
+Description=MoneyAgent website
+After=moneyagent-db.service network.target
+Requires=moneyagent-db.service
+[Service]
+DynamicUser=yes
+WorkingDirectory=/srv/moneyagent-production/current
+EnvironmentFile=/srv/moneyagent-production/current/ops/apex/site.env
+LoadCredential=database:/etc/moneyagent-production/database
+LoadCredential=lease:/etc/moneyagent-production/lease
+LoadCredential=storage:/etc/moneyagent-production/storage
+ExecStart=/srv/moneyagent-production/node/bin/node src/server.ts
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=yes
+MemoryMax=384M
+UMask=0077
+[Install]
+WantedBy=multi-user.target

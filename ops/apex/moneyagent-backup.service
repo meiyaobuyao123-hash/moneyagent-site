@@ -1,0 +1,13 @@
+[Unit]
+Description=MoneyAgent backup
+After=moneyagent-db.service
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/moneyagent-production
+ExecStart=/bin/bash /srv/moneyagent-production/current/ops/apex/maintenance backup
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/moneyagent-production/backups
+PrivateTmp=yes
+NoNewPrivileges=yes
+TimeoutStartSec=240

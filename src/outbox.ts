@@ -10,6 +10,7 @@ export function compose(origin:string,msg:Message,prod=false){
  const url=new URL('/licenses',origin).href
  const detail=[beijing(info.time),info.model,info.until].filter(Boolean).join(' · ')
  const subject=(prod?'MoneyAgent · ':'MoneyAgent 测试站 · ')+type
+ if(type==='发信测试')return {subject,text:'发信服务已连通。'}
  if(type==='客服问题')return {subject,text:info.message}
  if(type==='初始化后台')return {subject,text:'请在 15 分钟内打开链接设置密码和动态验证码，不要转发。'+info.link}
  if(type==='授权码')return {subject,html:mailPage(origin,info)}

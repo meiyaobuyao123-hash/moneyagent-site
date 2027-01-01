@@ -1,0 +1,30 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+cd /srv/moneyagent-production
+export PGHOST=/run/moneyagent-db PGPORT=5432 PGUSER=postgres PGDATABASE=staging
+test -S "$PGHOST/.s.PGSQL.5432"
+export PGPASSWORD="$(cat /etc/moneyagent-production/admin)"
+case "$1" in
+ backup)
+ dest="backups/site-$(date -u +%Y%m%dT%H%M%SZ).pg.enc"
+ pg_dump -Fc | node/bin/node current/ops/apex/seal.mjs seal "$dest"
+ find backups -maxdepth 1 -type f -name 'site-????????T??????Z.pg.enc' -mtime +13 -delete
+ echo 'Encrypted backup OK'
+ ;;
+ restore-check)
+ file="$(ls -1t backups/site-*.pg.enc|head -1)"
+ tmp="ma_check_$(date +%s)_$$"
+ createdb "$tmp"
+ trap 'dropdb "$tmp"' EXIT
+ node/bin/node current/ops/apex/seal.mjs open "$file" | pg_restore -xO -e -d "$tmp"
+ psql -X -v ON_ERROR_STOP=1 -q -d "$tmp" -c 'select id from licenses limit 0;select id from orders limit 0;select id from sales_config where id=1' >/dev/null
+ echo 'Restore check OK'
+ ;;
+ health)
+ if ! timeout 45 python3 current/ops/apex/check.py normal >/dev/null 2>&1;then
+  psql -Xq -c "insert into attention(ref,why) values(to_char(now() at time zone 'Asia/Shanghai','YYYY-MM-DD HH24:MI'),'官网健康检查未通过') on conflict do nothing"
+  exit 1
+ fi;;
+ *) exit 2;;
+esac

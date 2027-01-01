@@ -17,3 +17,4 @@ body[data-page=detail] button:disabled{opacity:.65;cursor:not-allowed}
 .order-grid th{color:#5a5f6a;font-size:14px;font-weight:500}
 .mn :is(button.bt,a.bt){height:36px;min-height:36px;padding:0 18px;font-size:14px;border:0;box-shadow:none;border-radius:99px}
 .mn button:focus-visible{outline:3px solid #1A56F0;outline-offset:3px}
+#extras form{display:grid;gap:12px;max-width:600px}#extras label{display:grid;gap:6px}#extras input[type=checkbox]{width:20px;height:20px}#extras .bt{border-radius:999px;background-image:none}#extras output,#extras .ac2{overflow-wrap:anywhere;white-space:pre-line}#extras h2{margin:22px 0 12px}

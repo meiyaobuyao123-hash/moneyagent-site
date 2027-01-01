@@ -2,7 +2,7 @@
 export const rules = {
  annual: 20000, short: [3,7], customMin:8, customMax:359, year:365,
  activationYears:1, refundDays:30, minimumDays:3, agreement:'20261230',
- production:['year'], features:[] as string[], reminders:[30,7,1]
+ production:['short','custom','year'], features:['binance','cn_stock','futu'] as string[], reminders:[30,7,1]
 }
 export const DAY=86400000
 export type Plan = {kind:'short'|'custom'|'year',days:number}

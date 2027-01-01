@@ -1,0 +1,25 @@
+#!/bin/bash
+set -euo pipefail
+export PGHOST=/run/moneyagent-db PGPORT=5432 PGUSER=postgres PGDATABASE=staging
+export PGPASSWORD="$(cat /etc/moneyagent-production/admin)"
+test -S "$PGHOST/.s.PGSQL.5432"
+case "$1" in
+ migrate)
+  if ! psql -X -Atq -d postgres -c "select 1 from pg_database where datname='staging'" | grep -q 1;then createdb staging; fi
+  psql -Xq -v ON_ERROR_STOP=1 --single-transaction <<'SQL'
+DO $block$
+BEGIN
+ IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='staging') THEN
+ EXECUTE format('CREATE ROLE staging LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD %L',btrim(pg_read_file('/run/credentials/moneyagent-db.service/database'),E'\n\r'));
+ END IF;
+END $block$;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+\i /srv/moneyagent-production/current/migrations/001.sql
+GRANT USAGE ON SCHEMA public TO staging;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO staging;
+GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA public TO staging;
+REVOKE UPDATE,DELETE ON audit,events FROM staging;
+SQL
+ ;;
+ *) exit 2;;
+esac

@@ -69,3 +69,19 @@ ALTER TABLE orders ADD CONSTRAINT orders_days_check CHECK (
  (replaced IS NULL AND remaining_ms IS NULL AND (days IN (3,7,365) OR days BETWEEN 8 AND 359))
  OR (replaced IS NOT NULL AND remaining_ms IS NOT NULL AND days>0 AND amount=0 AND channel='manual'));
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS renewal_hash text;
+
+-- Public site. A trial purchase belongs to exactly one one-time invitation.
+create table if not exists sales_config(
+ id smallint primary key check(id=1), company text not null default '', contact text not null default '',
+ filing text not null default '', smtp text, manual boolean not null default false,
+ selling boolean not null default false, modified timestamptz not null default now());
+insert into sales_config(id) values(1) on conflict do nothing;
+create table if not exists trial_links(
+ id uuid primary key, digest text unique, deadline timestamptz not null, session_hash text unique,
+ expires timestamptz, disabled boolean not null default false, issued integer not null default 0 check(issued between 0 and 20));
+alter table orders add column if not exists trial_id uuid references trial_links;
+alter table orders add column if not exists source_hash text;
+alter table licenses add column if not exists trial_id uuid references trial_links;
+alter table sessions add column if not exists trial_id uuid references trial_links;
+create index if not exists pending_source on orders(source_hash,created) where state='pending';
+create table if not exists support_inbox(id uuid primary key, received timestamptz default now(), payload text not null);

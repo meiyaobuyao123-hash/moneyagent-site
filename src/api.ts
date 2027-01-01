@@ -1,3 +1,4 @@
+import {guest,config,experiences} from './sales.ts'
 import {releases} from './releases.ts'
 import {users} from './users.ts'
 import Fastify from 'fastify'
@@ -23,17 +24,19 @@ export function api(s:Store){
   await cfg.pool.query('select 1')
   return {ok:true}
  })
+ if(cfg.dynamic)experiences(app,s)
  app.addHook('preHandler',async(req,rep)=>{
   const path=req.url.split('?')[0]
   if(path==='/healthz'){
-   if(req.socket.remoteAddress!=='127.0.0.1'||req.host!=='127.0.0.1:8080')return rep.code(404).send()
+   if(req.socket.remoteAddress!=='127.0.0.1'||!['127.0.0.1:8080','127.0.0.1:18080'].includes(req.host))return rep.code(404).send()
    return
   }
-  const admin=path.startsWith('/admin/')||path==='/admin'
+  const admin=path.startsWith('/admin/')||path==='/admin'||(!!cfg.dynamic&&/^\/(fonts|brand)\//.test(path)&&req.host===new URL(cfg.adminOrigin).host)
   const origin=admin?cfg.adminOrigin:cfg.origin
-  check(req.host===new URL(origin).host,'站点不匹配',403)
+  check(req.host===new URL(origin).host,'站点不匹配',cfg.dynamic?404:403)
+  if(cfg.dynamic&&path==='/api/simulate'&&!guest(req))return rep.code(404).send({error:'未找到页面'})
   rep.headers({'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'",'Strict-Transport-Security':'max-age=31536000','referrer-policy':'no-referrer','X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff','Permissions-Policy':'camera=(),microphone=(),geolocation=()'})
-  if(admin)rep.header('X-Robots-Tag','noindex, nofollow')
+  if(admin||['/success','/licenses','/login'].includes(path))rep.header('X-Robots-Tag','noindex, nofollow')
   if(path.includes('/api/'))rep.header('Cache-Control','private, no-store')
   if(!['GET','HEAD'].includes(req.method)&&!['/api/pay/notify','/api/activate','/api/check','/api/updates'].includes(path)){
    const session=req.cookies['__Host-session']||''
@@ -42,31 +45,33 @@ export function api(s:Store){
  })
  for(const url of ['/api/init','/admin/api/init'])app.get(url,async(req,rep)=>{
   const token=req.cookies['__Host-xs']||id();rep.setCookie('__Host-xs',token,opts)
-  return {csrf:v.mac('csrf',token+(req.cookies['__Host-session']||'')),manual:cfg.channel.name==='manual',mock:cfg.channel.name==='mock',price:cfg.price,plans:cfg.prod?rules.production:['short','custom','year']}
+  const trial=!!guest(req)
+  const state=cfg.dynamic?await config(s):null
+  return {...(state?{company:state.company,contact:state.contact,filing:state.filing,login:trial||state.login,selling:trial||state.selling,trial}:{}),csrf:v.mac('csrf',token+(req.cookies['__Host-session']||'')),manual:!trial&&cfg.channel.name==='manual'&&(!state||state.manual),mock:cfg.channel.name==='mock',price:cfg.price,plans:cfg.prod?rules.production:['short','custom','year']}
  })
  app.post('/api/quote',async req=>s.terms(req.body))
- app.post('/api/recover',req=>s.recover(req.body,req.ip))
+ app.post('/api/recover',{config:{rateLimit:{max:20,timeWindow:60000}}},req=>s.recover(req.body,req.ip,guest(req)))
  app.post('/api/renew-info',req=>s.transaction(async c=>{
-  const l=await s.lookup(c,(req.body as any).code)
+  const l=await s.lookup(c,(req.body as any).code,guest(req))
   return {suffix:l.suffix,until:bj(l.expires_at)}
  }))
- app.post('/api/refund',req=>s.transaction(c=>s.requestRefund(c,req.body)))
- app.post('/api/orders',async(req,rep)=>{
+ app.post('/api/refund',req=>s.transaction(c=>s.requestRefund(c,req.body,guest(req))))
+ app.post('/api/orders',{config:{rateLimit:{max:30,timeWindow:60000}}},async(req,rep)=>{
   const b=req.body as any;check(b?.consent===true&&b?.chip==='apple','请检查芯片和协议。')
   const q=s.terms(b)
   if(!eq(q.quote,b.quote))return rep.code(409).send({...q,error:'价格或时长已变，请再次确认。'})
   check(['buy','renew'].includes(b.mode))
-  const order=await s.transaction(async c=>s.create(c,q,b.mode==='renew'?(await s.lookup(c,b.code)).id:undefined))
+  const order=await s.transaction(async c=>s.create(c,q,b.mode==='renew'?(await s.lookup(c,b.code,guest(req))).id:undefined,guest(req),req.ip))
   rep.setCookie('__Host-receipt',order.receipt,{...opts,maxAge:life})
   // Access still expires exactly 24 hours after payment in receipt(). Allow a pending payment window.
   rep.setCookie('__Host-receipt-'+order.order,order.receipt,{...opts,maxAge:life+900})
-  return {number:order.order,contact:cfg.contact,amount:order.amount,expires:order.expires,manual:cfg.channel.name==='manual'}
+  return {number:order.order,contact:cfg.dynamic?(await config(s)).contact:cfg.contact,amount:order.amount,expires:order.expires,manual:!guest(req)&&cfg.channel.name==='manual'}
  })
  const order=(req:import('fastify').FastifyRequest)=>{
   const n=req.headers['x-order-id']
   check(n===undefined||typeof n==='string'&&uuid(n),'无效订单',401)
   const cookie=req.cookies[n?'__Host-receipt-'+n:'__Host-receipt']||''
-  return s.transaction(async c=>{const r=await s.receipt(c,cookie);check(!n||r.id===n,'无效订单',401);return cfg.channel.name==='manual'?{...r,contact:cfg.contact}:r})
+  return s.transaction(async c=>{const r=await s.receipt(c,cookie,guest(req));check(!n||r.id===n,'无效订单',401);return !guest(req)&&cfg.channel.name==='manual'?{...r,contact:cfg.dynamic?(await one(c,'select contact from sales_config where id=1')).contact:cfg.contact}:r})
  }
  app.get('/api/receipt',req=>order(req))
  app.post('/api/pay/notify',async req=>{
@@ -85,7 +90,7 @@ export function api(s:Store){
    await s.accept(p,(cfg.channel as any).capture(p));return {ok:true}
   })
  }
- for(const path of ['/api/activate','/api/check'])app.post(path,req=>s.license(path,req.body,req.ip))
+ for(const path of ['/api/activate','/api/check'])app.post(path,{config:{rateLimit:{max:path==='/api/activate'?20:120,timeWindow:60000}}},req=>s.license(path,req.body,req.ip))
  users(app,s)
  releases(app,s,cfg.releaseDir||"releases")
  })

@@ -7,6 +7,7 @@ COPY src/ src/
 COPY site.config.ts ./
 COPY scripts/build.ts scripts/build.ts
 ARG MODE=staging
+ARG EDGE=caddy
 ARG PRICE_FEN
 ARG RENEWAL_FEN
 ARG COMPANY

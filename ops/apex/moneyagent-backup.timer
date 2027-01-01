@@ -1,0 +1,8 @@
+[Unit]
+Description=MoneyAgent backup
+[Timer]
+OnCalendar=*-*-* 02:15:00 UTC
+Persistent=yes
+AccuracySec=15s
+[Install]
+WantedBy=timers.target

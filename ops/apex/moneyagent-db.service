@@ -1,0 +1,26 @@
+[Unit]
+Description=MoneyAgent standalone local PostgreSQL
+After=local-fs.target
+[Service]
+Type=notify
+DynamicUser=yes
+StateDirectory=moneyagent-db
+StateDirectoryMode=0700
+RuntimeDirectory=moneyagent-db
+RuntimeDirectoryMode=0755
+LoadCredential=admin:/etc/moneyagent-production/admin
+LoadCredential=database:/etc/moneyagent-production/database
+ExecStart=/bin/bash /srv/moneyagent-production/current/ops/apex/db-init
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGINT
+KillMode=mixed
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+MemoryMax=440M
+[Install]
+WantedBy=multi-user.target

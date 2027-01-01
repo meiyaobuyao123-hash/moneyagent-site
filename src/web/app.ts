@@ -13,12 +13,33 @@ const select=(selector:string,i:number)=>all(selector).forEach((n,j)=>{
 })
 let code='',saved=false
 const enter=(id:string,act:string)=>input(id).onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)el('[data-act="'+act+'"]').click()}
+if(location.hash.startsWith('#experience=')){
+ const value=location.hash.slice(12)
+ history.replaceState(null,'',location.pathname)
+ api('experience',{value}).then(()=>location.replace('/purchase?days=7')).catch(notice)
+}else api('init').then(conf=>{
+ if(conf.selling===undefined)return
+ for(const k of ['company','filing','contact'])for(const e of all('[data-cfg="'+k+'"]'))e.textContent=conf[k]||(k==='contact'?'请使用本站留言表单':'')
+ if(conf.trial){
+  const badge=document.createElement('div');badge.textContent='体验状态，不会扣款'
+  badge.style.cssText='position:sticky;top:0;z-index:999;background:#fff6d4;padding:10px;text-align:center;color:#593800'
+  document.body.prepend(badge)
+ }
+ if(!conf.login&&(page==='login'||page==='success')){
+  for(const e of all('[data-act=next],[data-act=send],[data-act=resend],[data-act=save]'))e.setAttribute('disabled','')
+  const note=document.createElement('p');note.textContent='登录暂未开放，可凭授权码激活。';el('#em')?.parentElement?.before(note)
+ }
+ if(page==='recover'&&conf.trial){
+  field('where','请填写体验付款后显示的交易单号及金额。')
+  for(const e of all('[data-act=ali],[data-act=wx]'))e.hidden=true
+ }
+}).catch(notice)
 if(page==='index')home()
 if(page==='download')api('public-release').then(r=>{
  if(!r||!r.version||!r.hash)return
  for(const attr of ['size','date','os','hash'])if(r[attr])for(const n of all('[data-cfg="'+attr+'"]'))n.textContent=r[attr]
  for(const n of all('.sp4 dd:first-of-type,.up .v1').filter(el=>el.matches('.v1')||el.closest('div')?.querySelector('dt')?.textContent==='版本'))n.textContent=r.version
- for(const a of all('a[data-installer][href]'))a.textContent='下载 '+r.version
+ for(const a of all('a[data-installer]')){a.textContent='下载 '+r.version;a.removeAttribute('aria-disabled');a.setAttribute('href','/api/download')}
  const title=document.createElement('b')
  title.textContent=r.notes||'本次未提供更新说明。'
  const item=document.createElement('li');item.append(title)
@@ -26,6 +47,8 @@ if(page==='download')api('public-release').then(r=>{
 }).catch(()=>{})
 async function purchase(){
  const conf=await api('init')
+ if(conf.selling!==undefined)for(const e of all('[data-act=go]'))e.toggleAttribute('disabled',!conf.selling)
+ if(conf.trial)for(const e of all('[data-act=paid]'))e.hidden=false
  let i=3,mac=0,pay=0,mode=location.hash==='#renew'?'renew':'buy',step='isForm',token=0,receipt:any,quote:any
  const custom=input('#dn'),slide=input('[type=range]'),box=input('#ok'),rc=input('#rc')
  const allowed=[3,7,...Array.from({length:352},(_,i)=>i+8),365]
@@ -67,7 +90,7 @@ async function purchase(){
   const amount=priceFor(n,conf.price)/100
   field('tip',n+' 天 '+amount+' 元'+(n>=204&&n<365&&conf.price/100>amount?'，再加 '+(conf.price/100-amount)+' 元可升级为一年。':'。'))
   field('len',i===3?'一年':n+' 天');field('per',(amount/n).toFixed(2));field('sum',String(amount))
-  field('payText',conf.manual?'提交订单':'支付 '+amount+' 元');field('payName',pay?'微信支付':'支付宝')
+  field('payText',conf.selling===false?'暂未开售':conf.trial?'提交体验订单':conf.manual?'提交订单':'支付 '+amount+' 元');field('payName',pay?'微信支付':'支付宝')
   field('start',mode==='renew'?'原有效期后顺延':'首次激活时');field('cardL',mode==='renew'?'续费':'付款后生成');field('cardCode','MA-****-****-****-****')
   const q=await api('quote',{kind,days:n})
   if(mark!==token)return
@@ -93,9 +116,9 @@ async function purchase(){
  action('toNew',()=>{mode='buy';return draw()});action('toRenew',()=>{mode='renew';return draw()})
  rc.onchange=async()=>{try{const x=await api('renew-info',{code:rc.value});field('codeTip','尾号 '+x.suffix+' · '+x.until)}catch(e){notice(e)}}
  const confirmReceipt=(r:{number?:string;id?:string;contact?:string})=>{
-  if(!conf.manual)return
+  if(!conf.manual&&!conf.trial)return
   field('number',r.number??r.id??'')
-  field('contact',r.contact??'')
+  field('contact',conf.trial?'体验状态，不会扣款':('请联系客服核对付款 '+(r.contact??'')))
  }
  const watch=async()=>{
   const r=await api('receipt')
@@ -116,7 +139,7 @@ async function purchase(){
   confirmReceipt(receipt)
   step='isScan';await draw();await watch()
  })
- action('paid',async()=>{if(conf.mock)await api('simulate',{});await watch()})
+ action('paid',async()=>{if(conf.mock||conf.trial)await api('simulate',{});await watch()})
  action('back',()=>{step='isForm';return draw()})
  if(conf.mock){all('[data-act=paid]').forEach(n=>n.textContent='模拟付款');field('scanTip','仅限本机体验，不会真实扣款。')}
  const requested=Number(new URLSearchParams(location.search).get('days'))
@@ -132,6 +155,7 @@ if(page==='login'||page==='success'){
  if(page==='success'){
   api('receipt').then(r=>{
    if(!r.code)throw Error('尚未收到付款，请核对订单。')
+   if(r.trialTxn){const p=document.createElement('p');p.textContent='体验交易单号（用于找回和退款） '+r.trialTxn;el('main h1').after(p)}
    code=r.code;field('code',code);field('copyText','复制');field('order',r.id)
    field('paid','付款成功，'+r.amount/100+' 元，'+(r.days===365?'一年':r.days+' 天'))
    const activate=el<HTMLAnchorElement>('main a[href="/activate"]')
@@ -154,6 +178,7 @@ if(page==='login'||page==='success'){
  const send=async()=>{
   const r=await api('pin',{email:email.value})
   if(!r.ok){notice('本次未发送，请等 '+r.waitSeconds+' 秒再试。');return}
+  if(r.trialPin)notice('体验验证码 '+r.trialPin)
   field('mail',email.value);show('b');pin.focus()
   const b=el<HTMLButtonElement>('[data-act=resend]');if(b){b.disabled=true;setTimeout(()=>b.disabled=false,60000)}
  }
@@ -179,7 +204,7 @@ if(page==='recover'){
  field('bill',wx?'微信支付账单':'支付宝账单');field('field',wx?'交易单号':'订单号');field('cap',wx?'示意图 · 使用微信支付账单中标蓝的交易单号。':'示意图 · 使用支付宝账单中标蓝的订单号。')}
  channel(method);action('ali',()=>channel('alipay'));action('wx',()=>channel('wechat'))
  action('find',async()=>{
-  const res=await api('recover',{method,txn:input('#no').value,amount:Math.round(Number(input('#amt').value)*100)})
+  const res=await api('recover',{method:(await api('init')).trial?'trial':method,txn:input('#no').value,amount:Math.round(Number(input('#amt').value)*100)})
   code=res.code;field('code',code);field('copyText','复制');show('b')
  })
  action('again',()=>{code='';field('code','');show('a')})

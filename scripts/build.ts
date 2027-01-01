@@ -7,6 +7,7 @@ import {site as preview,supplementary} from '../site.config.ts'
 const prod=process.argv.includes('--production')||process.env.NODE_ENV==='production'
 const dir=prod?'dist-production':'dist'
 const site=prod?productionSite(process.env):preview
+const live=prod&&process.env.EDGE==='nginx'
 if(prod)supplementary.contact[1]=site.contact
 const source=(name:string)=>read('pages/'+name,'utf8')
 mkdirSync(dir,{recursive:true})
@@ -27,7 +28,7 @@ for(const key of [...Object.keys(titles),...Object.keys(supplementary)]){
  const designed=existsSync('pages/'+key+'.part.html')
  if(designed){
   $('main').html(source(key+'.part.html'))
-  if(key==='contact'&&!/^[^ @]+@[^ @]+\.[^ @]+$/.test(site.contact)){
+  if(!live&&key==='contact'&&!/^[^ @]+@[^ @]+\.[^ @]+$/.test(site.contact)){
    $('.contact-form,.contact-info').remove()
    if(prod&&site.contact)$('.dc7 section').last().append($('<p class="support-alternative">').text(site.contact))
    $('.dc7 .g7').css('display','block')
@@ -63,7 +64,7 @@ for(const key of [...Object.keys(titles),...Object.keys(supplementary)]){
   node.each((_,n)=>{const prev=$(n).get(0)?.prev;if(prev&&prev.type==='text')prev.data=prev.data.replace(/©\s*\d{4}/,'©')})
   node.text('MoneyAgent').removeClass('ph')
  }
- if(!site.filing||site.filing==='备案号')$('[data-cfg=filing]').remove()
+ if(!live&&(!site.filing||site.filing==='备案号'))$('[data-cfg=filing]').remove()
  for(const [label,path] of Object.entries({用户协议:'terms',隐私政策:'privacy',退款规则:'refund',风险说明:'risk',联系客服:'contact'})){
   $('a').filter((_,e)=>$(e).text().includes(label)).attr('href','/'+path)
  }
@@ -87,7 +88,29 @@ for(const key of [...Object.keys(titles),...Object.keys(supplementary)]){
   $('.fm .to .bt').removeAttr('style')
   $('.by .sg2').insertBefore('.by .lead')
  }
- if(key==='purchase'&&prod){
+ if(live){
+  if(['terms','risk','privacy','refund'].includes(key)){
+   $('main span.ph').each((_,n)=>{
+    const value=$(n).text()
+    const replacements:Record<string,string>={'待定':'2027 年 1 月 1 日','草稿，待律师审核':'','以支付渠道为准，待定':'以支付渠道为准','期限待定':'仅限提供服务和依法留存所需的期限','限制地区清单待律师确认':'请先核对所在地与平台的使用限制。','待律师确认：责任上限、适用法律与争议处理方式':'如有争议，请通过客服协商；适用法律另有规定的，依其规定。','主体名称':'MoneyAgent','客服邮箱':'官网的联系客服页面'}
+    if(value==='主体名称')$(n).attr('data-cfg','company')
+    if(Object.hasOwn(replacements,value))$(n).text(replacements[value]).removeClass('ph')
+   })
+  }
+  if(key==='contact')$('.contact-info dl').remove()
+  if(key==='index'||key==='risk'){
+   const place=key==='index'?$('details').filter((_,n)=>$(n).find('summary').text().includes('关机后策略')):$('main article')
+   place.first().append('<p>实盘的网格和补仓由本机按价格触发，关机期间不开新仓，已成功挂在平台的止损继续有效。触发不保证成交。</p>')
+   if(key==='index')$('main').prepend('<p class="w" style="padding:14px 0">真实资金交易和资产规划将在后续版本提供。</p>')
+  }
+  if(key==='purchase'){
+   $('[data-option=pays]').closest('section').attr('hidden','')
+   $('[data-view=isScan]').html('<div class="qr"><h2 class="h3">订单已提交</h2><p>订单号 <b data-field="number"></b></p><p data-field="contact"></p><button hidden type="button" class="bt" data-act="paid">模拟付款</button></div>')
+   $('[data-act=go]').attr('disabled','')
+   $('[data-field=payText]').text('暂未开售')
+  }
+ }
+ if(key==='purchase'&&prod&&!live){
   $('[data-option=pays]').closest('section').remove()
   $('[data-view=isLate]').remove()
   $('[data-act=go]').text('提交订单')
@@ -98,6 +121,7 @@ for(const key of [...Object.keys(titles),...Object.keys(supplementary)]){
   $('[data-field=sum]').text(site.price)
  }
  if(key==='download')$('a[href="/api/download"]').attr('data-installer','')
+ if(live)$('a[href="/api/download"]').removeAttr('href').attr('aria-disabled','true').text('安装包准备中')
  if(!prod)$('a[href="/api/download"]').removeAttr('href').attr('aria-disabled','true').text('暂未开放下载')
  if(key==='login'||key==='recover')$('input').removeAttr('value')
  if(key==='recover')$('#no').attr('placeholder','请粘贴账单中的单号')
@@ -106,12 +130,12 @@ for(const key of [...Object.keys(titles),...Object.keys(supplementary)]){
  if(key==='mail')$('[data-cfg=order]').attr('data-field','order')
  if(key==='mail'||key==='success')$('a').filter((_,e)=>$(e).text().includes('前往激活')).attr('href','/activate')
  if(key==='login'||key==='success')$('[data-view=b] .lg2').append('<button type="button" data-act="resend" class="lk" disabled>重新发送</button>')
- const html=$.html().replaceAll('1.0.0',site.version).replace(/[\t ]+\n/g,'\n')
+ const html=$.html().replace('现货止损依赖本机运行，本机离线期间不生效','Hyperliquid 现货的止损依赖本机运行，本机离线期间不生效').replace('>现货止损依赖本机运行<','>部分现货止损依赖本机运行<').replaceAll('1.0.0',site.version).replace(/[\t ]+\n/g,'\n')
  const area=isAdmin?'admin/':''
  const title=aux?aux[0]:titles[key]
  const css=source((designed?key:template)+'.css')+'\n'+common+(isAdmin&&existsSync('pages/admin.css')?'\n'+source('admin.css'):'')
  const js=key==='mail'?'':'<script defer src="/'+area+'site.js"></script>'
- const robots=isAdmin||!prod?'<meta name="robots" content="noindex,nofollow">':''
+ const robots=isAdmin||!prod||['success','licenses','login','recover','activate'].includes(key)?'<meta name="robots" content="noindex,nofollow">':''
  mkdirSync(dir+'/'+area,{recursive:true})
  output(area+key+'.html','<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+robots+'<link rel="icon" href="/brand/favicon.ico"><link rel="icon" type="image/svg+xml" href="/brand/favicon.svg"><link rel="apple-touch-icon" href="/brand/apple-touch-icon.png"><title>'+title+'</title><link rel="stylesheet" href="/'+area+key+'.css">'+js+'</head><body data-page="'+key+'">'+html+(js?'<div id="status" role="status" aria-live="polite"></div>':'')+'</body></html>')
  output(area+key+'.css',css)

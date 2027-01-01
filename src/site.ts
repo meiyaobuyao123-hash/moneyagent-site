@@ -20,6 +20,11 @@ export function siteApp(s:Store,dir='dist'){
  app.after(err=>{
  if(err)throw err
  app.get('/*',async (req,rep)=>{
+  if(s.cfg.dynamic){
+   const admin=req.host===new URL(s.cfg.adminOrigin).host
+   const path=req.url.split('?')[0]
+   if(!path.startsWith('/fonts/')&&!path.startsWith('/brand/')&&admin!==path.startsWith('/admin/'))return rep.code(404).send()
+  }
   let path=req.url.split('?')[0]
   if(path==='/')path='/index'
   if(path==='/admin/'||path==='/admin')path='/admin/overview'

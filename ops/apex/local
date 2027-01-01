@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+cd /srv/moneyagent-production/current
+set -a; . ops/apex/site.env; set +a
+export CREDENTIALS_DIRECTORY=/etc/moneyagent-production
+export OWNER_DIR="$CREDENTIALS_DIRECTORY"
+case "$1" in
+ smoke) exec ../node/bin/node src/server.ts smoke;;
+ owner)
+ test ! -e "$OWNER_DIR/access"
+ test ! -e "$OWNER_DIR/admin-pass"
+ ../node/bin/node src/server.ts owner
+ openssl rand -hex 20 > "$OWNER_DIR/admin-pass"
+ { printf 'moneyagent:';openssl passwd -6 -stdin < "$OWNER_DIR/admin-pass"; } > "$OWNER_DIR/htpasswd"
+ ;;
+ *) exit 2;;
+esac
