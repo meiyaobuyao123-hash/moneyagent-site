@@ -24,7 +24,20 @@ export function api(s:Store){
   await cfg.pool.query('select 1')
   return {ok:true}
  })
- if(cfg.dynamic)experiences(app,s)
+ if(cfg.dynamic){
+  experiences(app,s)
+  app.register(async instance=>{
+   instance.removeAllContentTypeParsers()
+   instance.addContentTypeParser(['application/x-www-form-urlencoded','application/json'],{parseAs:'string',bodyLimit:32768},(_r,b,done)=>done(null,b))
+   for(const method of ['alipay','wechat'])instance.post('/api/pay/'+method,async(r,rep)=>{
+    check(r.host===new URL(cfg.origin).host,'站点不匹配',404)
+    const headers=new Headers()
+    for(const [name,v] of Object.entries(r.headers))if(name.startsWith('wechatpay-')&&typeof v==='string')headers.set(name,v)
+    await s.callback(method,String(r.body),headers)
+    return method==='wechat'?rep.code(204).send():rep.type('text/plain').send('success')
+   })
+  })
+ }
  app.addHook('preHandler',async(req,rep)=>{
   const path=req.url.split('?')[0]
   if(path==='/healthz'){
@@ -38,7 +51,7 @@ export function api(s:Store){
   rep.headers({'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'",'Strict-Transport-Security':'max-age=31536000','referrer-policy':'no-referrer','X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff','Permissions-Policy':'camera=(),microphone=(),geolocation=()'})
   if(admin||['/success','/licenses','/login'].includes(path))rep.header('X-Robots-Tag','noindex, nofollow')
   if(path.includes('/api/'))rep.header('Cache-Control','private, no-store')
-  if(!['GET','HEAD'].includes(req.method)&&!['/api/pay/notify','/api/activate','/api/check','/api/updates'].includes(path)){
+  if(!['GET','HEAD'].includes(req.method)&&!['/api/pay/wechat','/api/pay/alipay','/api/pay/notify','/api/activate','/api/check','/api/updates'].includes(path)){
    const session=req.cookies['__Host-session']||''
    check(req.headers.origin===origin&&req.cookies['__Host-xs']&&eq(v.mac('csrf',req.cookies['__Host-xs']+session),String(req.headers['x-csrf'])),'请刷新页面后重试',403)
   }
@@ -47,7 +60,7 @@ export function api(s:Store){
   const token=req.cookies['__Host-xs']||id();rep.setCookie('__Host-xs',token,opts)
   const trial=!!guest(req)
   const state=cfg.dynamic?await config(s):null
-  return {...(state?{company:state.company,contact:state.contact,filing:state.filing,login:trial||state.login,selling:trial||state.selling,trial}:{}),csrf:v.mac('csrf',token+(req.cookies['__Host-session']||'')),manual:!trial&&cfg.channel.name==='manual'&&(!state||state.manual),mock:cfg.channel.name==='mock',price:cfg.price,plans:cfg.prod?rules.production:['short','custom','year']}
+  return {...(state?{company:state.company,contact:state.contact,filing:state.filing,login:trial||state.login,selling:trial||state.selling,channels:!trial&&state.selling?state.channels:[],trial}:{}),csrf:v.mac('csrf',token+(req.cookies['__Host-session']||'')),manual:!trial&&cfg.channel.name==='manual'&&(!state||state.manual&&!state.channels.length),mock:cfg.channel.name==='mock',price:cfg.price,plans:cfg.prod?rules.production:['short','custom','year']}
  })
  app.post('/api/quote',async req=>s.terms(req.body))
  app.post('/api/recover',{config:{rateLimit:{max:20,timeWindow:60000}}},req=>s.recover(req.body,req.ip,guest(req)))
@@ -61,11 +74,12 @@ export function api(s:Store){
   const q=s.terms(b)
   if(!eq(q.quote,b.quote))return rep.code(409).send({...q,error:'价格或时长已变，请再次确认。'})
   check(['buy','renew'].includes(b.mode))
-  const order=await s.transaction(async c=>s.create(c,q,b.mode==='renew'?(await s.lookup(c,b.code,guest(req))).id:undefined,guest(req),req.ip))
+  const order=await s.transaction(async c=>s.create(c,q,b.mode==='renew'?(await s.lookup(c,b.code,guest(req))).id:undefined,guest(req),req.ip,b.channel))
   rep.setCookie('__Host-receipt',order.receipt,{...opts,maxAge:life})
   // Access still expires exactly 24 hours after payment in receipt(). Allow a pending payment window.
   rep.setCookie('__Host-receipt-'+order.order,order.receipt,{...opts,maxAge:life+900})
-  return {number:order.order,contact:cfg.dynamic?(await config(s)).contact:cfg.contact,amount:order.amount,expires:order.expires,manual:!guest(req)&&cfg.channel.name==='manual'}
+  const qr=['alipay','wechat'].includes(order.selected)?await s.startPayment(order.order,order.selected,order.amount):undefined
+  return {qr,number:order.order,contact:cfg.dynamic?(await config(s)).contact:cfg.contact,amount:order.amount,expires:order.expires,manual:order.selected==='manual'}
  })
  const order=(req:import('fastify').FastifyRequest)=>{
   const n=req.headers['x-order-id']

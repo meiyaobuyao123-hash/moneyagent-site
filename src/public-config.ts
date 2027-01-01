@@ -5,16 +5,19 @@ export function price(raw:string|undefined){
 }
 export function productionSite(env:NodeJS.ProcessEnv){
  if(env.EDGE==='nginx'){
-  if(env.MERCHANT_ID||env.MODE!=='production')throw Error('请使用销售设置')
+  if(env.MODE!=='production')throw Error('请使用销售设置')
   const fen=String(price(env.PRICE_FEN||'20000')),money='¥'+(Number(fen)/100).toFixed(2)
   return {priceFen:fen,renewalFen:fen,price:money,renewal:money,company:'MoneyAgent',contact:'',filing:'',order:'—',date:'—',hash:'—',size:'—',os:'Apple 芯片',version:'安装包准备中',qr:'',reviewed:true,merchantReady:false}
  }
+ // Valid merchant numbers no longer block a build. The running server
+ // accepts payment configuration only after the authenticated read probe.
+ if(env.MERCHANT_ID?.trim()&&!/^\d{6,24}$/.test(env.MERCHANT_ID.trim()))throw Error('商户号格式无效')
  const required=(name:string)=>{
   const value=env[name]?.trim()
   if(!value||value.length>160||/[<>\r\n]|待定|占位|主体名称|发布后填|下单后生成|未配置|付款二维码|备案号|TODO|example\.com/i.test(value))throw Error('禁止正式构建，请核对 '+name)
   return value
  }
- if(env.COPY_APPROVED!=='yes'||env.MERCHANT_ID?.trim())throw Error('禁止正式构建，需审定文案。尚未接入真实支付时不能配置商户号。')
+ if(env.COPY_APPROVED!=='yes')throw Error('禁止正式构建，需审定文案。')
  const version=required('RELEASE_VERSION'),hash=required('RELEASE_SHA256'),date=required('RELEASE_DATE')
  if(!/^\d+\.\d+\.\d+$/.test(version)||!/^[a-f0-9]{64}$/.test(hash)||!/^\d{4}-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)throw Error('禁止正式构建，请核对版本、日期和摘要')
  const money=(name:string)=>'¥'+(price(env[name])/100).toFixed(2)

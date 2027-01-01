@@ -1,0 +1,46 @@
+#!/bin/bash
+# Prepare an additive upgrade. Only this production deployment owns the directories.
+set -euo pipefail
+cd /srv/moneyagent-production
+umask 077
+exec 8>backups/switch.lock
+flock -n 8
+test "$(readlink current)" = r1
+test -f r2/src/payments/index.ts
+test -s r2/dist/purchase.html
+test -s r2/node_modules/qrcode-generator/qrcode.js
+test ! -e next-payment
+python3 current/ops/apex/check.py original >backups/before-payment
+systemctl start moneyagent-backup.service
+test "$(systemctl show moneyagent-backup.service --value -p Result)" = success
+export PGHOST=/run/moneyagent-db PGPORT=5432 PGUSER=postgres PGDATABASE=staging
+export PGPASSWORD="$(cat /etc/moneyagent-production/admin)"
+# None of the existing records or constraints need rewriting.
+{ sed -n '/^create table if not exists pay_channels/,$p' r2/migrations/001.sql
+  echo 'grant select, insert, update, delete on pay_channels to staging;'
+} | psql -Xq -v ON_ERROR_STOP=1 --single-transaction
+unset PGPASSWORD
+roll(){
+ trap - ERR INT TERM EXIT
+ ln -s r1 rollback-payment
+ mv -Tf rollback-payment current
+ systemctl restart moneyagent-site || :
+ bash current/ops/apex.sh preview
+ exit 1
+}
+ln -s r2 next-payment
+mv -Tf next-payment current
+trap roll ERR INT TERM EXIT
+systemctl restart moneyagent-site
+sleep 3
+test "$(curl -fsS --max-time 5 http://127.0.0.1:18080/healthz)" = '{"ok":true}'
+python3 current/ops/apex/check.py first
+begin=$SECONDS
+while (( SECONDS-begin<300 ));do
+ sleep 10
+ python3 current/ops/apex/check.py normal >/dev/null
+done
+python3 current/ops/apex/check.py original >backups/after-payment
+cmp backups/before-payment backups/after-payment
+trap - ERR INT TERM EXIT
+echo 'Payment release checked, original unchanged'

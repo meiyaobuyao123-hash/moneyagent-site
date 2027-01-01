@@ -51,6 +51,16 @@ async function purchase(){
  if(conf.trial)for(const e of all('[data-act=paid]'))e.hidden=false
  let i=3,mac=0,pay=0,mode=location.hash==='#renew'?'renew':'buy',step='isForm',token=0,receipt:any,quote:any
  const custom=input('#dn'),slide=input('[type=range]'),box=input('#ok'),rc=input('#rc')
+ const channelNames=['alipay','wechat']
+ const visible=(conf.channels??[]) as string[]
+ if(visible.length){
+  pay=channelNames.indexOf(visible[0])
+  all('[data-option=pays]').forEach((n,i)=>{
+   n.closest('section')?.removeAttribute('hidden')
+   n.hidden=!visible.includes(channelNames[i])
+   if(n.hidden)n.style.display='none'
+  })
+ }
  const allowed=[3,7,...Array.from({length:352},(_,i)=>i+8),365]
  const ruler=el('.day-ruler')
  const yearOnly=conf.plans.length===1&&conf.plans[0]==='year'
@@ -115,7 +125,19 @@ async function purchase(){
 
  action('toNew',()=>{mode='buy';return draw()});action('toRenew',()=>{mode='renew';return draw()})
  rc.onchange=async()=>{try{const x=await api('renew-info',{code:rc.value});field('codeTip','尾号 '+x.suffix+' · '+x.until)}catch(e){notice(e)}}
- const confirmReceipt=(r:{number?:string;id?:string;contact?:string})=>{
+ const confirmReceipt=(r:{number?:string;id?:string;contact?:string;qr?:string})=>{
+  if(r.qr?.startsWith('data:image/gif;base64,')){
+   const pane=el('[data-view=isScan] .qr')
+   if(pane&&pane.querySelector('img')?.getAttribute('src')!==r.qr){
+    pane.querySelector('img')?.remove()
+    const image=document.createElement('img')
+    image.alt='请扫码支付，订单十五分钟有效';image.src=r.qr
+    pane.prepend(image)
+   }
+   field('number',r.number??r.id??'')
+   field('contact','请扫码支付，订单十五分钟有效。支付完成后自动发放授权码。')
+   return
+  }
   if(!conf.manual&&!conf.trial)return
   field('number',r.number??r.id??'')
   field('contact',conf.trial?'体验状态，不会扣款':('请联系客服核对付款 '+(r.contact??'')))
@@ -134,7 +156,7 @@ async function purchase(){
  }
  action('go',async()=>{
   if(!box.checked||mac!==0||!quote){field('err',mac?'MoneyAgent 暂不支持 Intel 芯片，请勿购买。':'请核对时长，阅读并勾选协议。');return}
-  try{receipt=await api('orders',{mode,chip:'apple',consent:true,kind:quote.kind,days:quote.days,quote:quote.quote,...mode==='renew'?{code:rc.value}:{}})}
+  try{receipt=await api('orders',{mode,...visible.length?{channel:channelNames[pay]}:{},chip:'apple',consent:true,kind:quote.kind,days:quote.days,quote:quote.quote,...mode==='renew'?{code:rc.value}:{}})}
   catch(e){box.checked=false;await draw();throw e}
   confirmReceipt(receipt)
   step='isScan';await draw();await watch()

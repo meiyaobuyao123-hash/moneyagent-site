@@ -149,7 +149,7 @@ export function users(app:FastifyInstance,s:Store){
   app.get('/admin/api/sales',r=>s.transaction(async c=>{
    await session(c,r,true)
    const items=(await c.query('select * from support_inbox order by received desc limit 100')).rows
-   const state=await one(c,'select company,contact,filing,manual,selling,smtp is not null as login,modified from sales_config where id=1')
+   const state=await one(c,'select company,contact,filing,manual,selling,smtp is not null as login,modified,array(select name from pay_channels order by name) as channels from sales_config where id=1')
    return {...state,messages:items.map(i=>({at:bj(i.received),body:v.open('support/'+i.id,i.payload)}))}
   }))
   app.post('/admin/api/sales',tight,r=>s.transaction(async c=>{

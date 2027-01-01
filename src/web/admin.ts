@@ -261,6 +261,29 @@ async function sales(){
  root.append(fields)
  row(root,button('保存销售设置',submit('details',()=>({company:fields.elements.namedItem('company') instanceof HTMLInputElement?(fields.elements.namedItem('company') as HTMLInputElement).value:'',contact:(fields.elements.namedItem('contact') as HTMLInputElement).value,filing:(fields.elements.namedItem('filing') as HTMLInputElement).value,manual:manual.checked}))),
   button(state.selling?'暂停销售':'开始销售',submit(state.selling?'pause':'start')))
+ for(const [method,label,names] of [
+  ['alipay','支付宝',{appid:'应用编号',seller:'卖家编号',privateKey:'应用私钥（PEM）',publicKey:'支付宝公钥（PEM）'}],
+  ['wechat','微信支付',{mchid:'商户号',appid:'应用编号',serial:'商户证书序列号',keyid:'微信支付公钥编号',privateKey:'商户私钥（PEM）',publicKey:'微信支付公钥（PEM）',v3:'APIv3 密钥'}]
+ ] as const){
+  heading(label)
+  const block=document.createElement('form')
+  block.autocomplete='off';block.onsubmit=e=>e.preventDefault()
+  const values=Object.entries(names).map(([id,title])=>{
+   const field=input(block,title,id,id==='privateKey'||id==='v3'?'password':'text')
+   field.autocomplete='off'
+   if(id.endsWith('Key'))field.onpaste=e=>{
+    const pem=e.clipboardData?.getData('text/plain')
+    if(pem){e.preventDefault();field.value=pem.replace(/\r?\n/g,'\\n')}
+   }
+   return field
+  })
+  row(root,state.channels?.includes(method)?'已验证，凭据不回显':'未配置')
+  root.append(block)
+  row(root,button('验证并保存'+label,async()=>{
+   try{await submit('payment',()=>({method,config:Object.fromEntries(values.map(x=>[x.name,x.value.replaceAll('\\n','\n')]))}))()}
+   finally{for(const field of values)field.value=''}
+  }))
+ }
  heading('发信邮箱')
  row(root,state.login?'已填写':'尚未填写',beijing(state.modified))
  const smtp=document.createElement('form');smtp.onsubmit=e=>e.preventDefault()

@@ -1,3 +1,5 @@
+import {channel,isMethod,encode} from './payments/index.ts'
+import type {Proof} from './payments/common.ts'
 import {plan,rules,priceFor,anniversary,periods,refundable,due,bj,type Plan} from './terms.ts'
 import {setTimeout as wait} from 'node:timers/promises'
 import pg,{type PoolClient} from 'pg'
@@ -20,7 +22,7 @@ export interface Channel {
  name:string;merchant:string
  verify(p:Payment,signature:string):boolean
  lookup(order:string):Promise<{p:Payment,signature:string}|null>
- refund(order:string,txn:string,amount:number):Promise<boolean>
+ refund(order:string,txn:string,amount:number,total?:number):Promise<boolean>
 }
 export function mock(v:ReturnType<typeof vault>,production:boolean){
  if(production)throw Error('正式环境禁止模拟支付')
@@ -70,11 +72,39 @@ export function store(cfg:Config){
   check(row&&row.trial_id===trial,'授权码无效或已停用。')
   return row
  }
- async function create(c:Tx,input:Plan,renew?:string,trial:string|null=null,ip?:string){
+ async function payment(name:string,c:Pick<Tx,'query'>=cfg.pool){
+  check(isMethod(name)&&cfg.dynamic,'该渠道未开通',403)
+  const row=(await c.query('select sealed from pay_channels where name=$1',[name])).rows[0]
+  check(row,'该渠道未开通',403)
+  return channel(name,JSON.parse(v.open('payment/'+name,row.sealed)))
+ }
+ async function callback(name:string,raw:string,h:Headers){
+  const target=await payment(name)
+  let proof:Proof
+  try{proof=target.callback(raw,h)}catch{
+   await cfg.pool.query("insert into attention(ref,why) values($1,'付款通知校验失败') on conflict do nothing",[name+'-'+new Date().toISOString().slice(0,10)])
+   throw new Fault('支付通知校验失败',403)
+  }
+  return receive(proof.p,proof.signature,target)
+ }
+ async function startPayment(order:string,name:string,amount:number){
+  let code:string
+  try{code=encode(await (await payment(name)).create(order,amount))}catch{throw new Fault('未取得付款码，请查看订单状态后再试。',503)}
+  await cfg.pool.query("update orders set pay_qr=$1 where id=$2 and channel=$3 and state='pending'",[v.seal('qr/'+order,code),order,name])
+  return code
+ }
+ async function create(c:Tx,input:Plan,renew?:string,trial:string|null=null,ip?:string,requested?:string){
+  let selected=trial?'trial':provider.name
   const source=ip?v.mac('order-ip',ip):null
   if(cfg.dynamic){
    if(trial)check(await one(c,"select id from trial_links where id=$1 and expires>now() and not disabled for share",[trial]),'体验已结束',403)
-   else check(await one(c,"select id from sales_config where id=1 and selling and manual for share"),'暂未开售',403)
+   else {
+    const sales=await one(c,'select manual from sales_config where id=1 and selling for share')
+    check(sales,'暂未开售',403)
+    const names=(await c.query('select name from pay_channels')).rows.map(x=>x.name)
+    if(names.length){check(isMethod(requested)&&names.includes(requested),'请选择可用支付渠道');selected=requested}
+    else check(sales.manual,'暂未开售',403)
+   }
    check(source)
    await c.query('select pg_advisory_xact_lock(hashtext($1))',[source])
    const pending=await one(c,"select count(*) n from orders where source_hash=$1 and state='pending' and created>now()-interval '1 hour'",[source])
@@ -83,8 +113,8 @@ export function store(cfg:Config){
   const order=randomUUID(),receipt=id(),{days,amount}=terms(input)
   const original=renew&&uuid(renew)?await one(c,"select code_hash from licenses where id=$1 and trial_id is not distinct from $2 and status='active' and not perpetual and (activated is not null or activation_limit>now()) for update",[renew,trial]):null
   if(renew)check(original,'不能续费')
-  const row=await one(c,"insert into orders(id,receipt,amount,channel,state,renew,days,annual,agreement,renewal_hash,trial_id,source_hash) values($1,$2,$3,$4,'pending',$5,$6,$7,$8,$9,$10,$11) returning created",[order,v.mac('receipt',receipt),amount,trial?'trial':provider.name,renew||null,days,cfg.price,rules.agreement,original?.code_hash??null,trial,source])
-  return {order,receipt,amount,expires:row.created.getTime()+900000}
+  const row=await one(c,"insert into orders(id,receipt,amount,channel,state,renew,days,annual,agreement,renewal_hash,trial_id,source_hash) values($1,$2,$3,$4,'pending',$5,$6,$7,$8,$9,$10,$11) returning created",[order,v.mac('receipt',receipt),amount,selected,renew||null,days,cfg.price,rules.agreement,original?.code_hash??null,trial,source])
+  return {order,receipt,amount,selected,expires:row.created.getTime()+900000}
  }
  async function recalc(c:Tx,lic:string){
   const l=await one(c,'select * from licenses where id=$1 for update',[lic])
@@ -94,7 +124,8 @@ export function store(cfg:Config){
   for(const item of spans)await c.query('update orders set starts=$2,ends=$3 where id=$1',[item.id,new Date(item.from),new Date(item.end)])
   await c.query('update licenses set activation_limit=$2,expires_at=$3 where id=$1',[lic,new Date(anniversary(+rows.at(-1)!.paid)),spans.length?new Date(spans.at(-1)!.end):null])
  }
- async function accept(p:Payment,sig:string){
+ async function accept(p:Payment,sig:string){return receive(p,sig,provider)}
+ async function receive(p:Payment,sig:string,provider:Channel){
   check(provider.verify(p,sig)&&p.channel===provider.name&&p.merchant===provider.merchant&&typeof p.transaction==='string'&&p.transaction.length<=128&&p.transaction.length>0,'支付通知未通过校验',403)
   return transaction(async c=>{
    await c.query('select pg_advisory_xact_lock(hashtext($1))',[p.transaction])
@@ -108,7 +139,7 @@ export function store(cfg:Config){
    if(p.currency!=='CNY'||p.amount!==o.amount||o.channel!==p.channel)return review('金额、币种或渠道不符')
    if(o.txn===p.transaction)return 'duplicate'
    if(o.txn||o.state==='review'||await one(c,'select id from orders where txn=$1',[p.transaction]))return review('重复付款或待人工处理')
-   return fulfill(c,o,p.transaction)
+   return fulfill(c,o,p.transaction,provider.name)
   })
  }
 
@@ -143,7 +174,7 @@ export function store(cfg:Config){
  async function receipt(c:Tx,cookie:string,trial:string|null=null){
   const o=await one(c,"select o.*,l.sealed,l.code_hash,l.expires_at,l.activation_limit,l.status from orders o left join licenses l on o.lic=l.id where receipt=$1 and coalesce(paid,o.created)>now()-interval '24 hours'",[v.mac('receipt',cookie)])
   check(o&&o.trial_id===trial,'凭付款记录找回授权码。',401)
-  return {trialTxn:o.trial_id?o.txn:undefined,id:o.id,renew:!!o.renew,state:o.state,expires:o.created.getTime()+900000,amount:o.amount,days:o.days,deadline:bj(o.activation_limit),until:bj(o.expires_at),code:o.state==='issued'&&o.status==='active'&&o.issued_hash===o.code_hash?display(v.open('license/'+o.lic,o.sealed)):null}
+  return {...(o.state==='pending'&&o.pay_qr?{qr:v.open('qr/'+o.id,o.pay_qr)}:{}),trialTxn:o.trial_id?o.txn:undefined,id:o.id,renew:!!o.renew,state:o.state,expires:o.created.getTime()+900000,amount:o.amount,days:o.days,deadline:bj(o.activation_limit),until:bj(o.expires_at),code:o.state==='issued'&&o.status==='active'&&o.issued_hash===o.code_hash?display(v.open('license/'+o.lic,o.sealed)):null}
  }
  async function recover(b:any,ip:string,trial:string|null=null){
   const begin=Date.now()
@@ -179,8 +210,17 @@ export function store(cfg:Config){
 
   await cfg.pool.query("update orders set state='expired' where channel='manual' and state='pending' and created<=now()-interval '7 days'")
   await cfg.pool.query("update orders set state='expired' where channel<>'manual' and state='pending' and created<=now()-interval '15 minutes'")
-  for(const {id} of (await cfg.pool.query("select id from orders where channel not in ('manual','trial') and state in ('pending','expired') and created>now()-interval '24 hours'")).rows){
-   try{const r=await provider.lookup(id);if(r)await accept(r.p,r.signature)}
+  for(const {id,channel:paymentName,state,closed_at} of (await cfg.pool.query("select id,channel,state,closed_at from orders where channel not in ('manual','trial') and state in ('pending','expired') and created>now()-interval '24 hours'")).rows){
+   try{
+    const paid=isMethod(paymentName)?await payment(paymentName):null
+    const selected=paid??provider
+    const r=await selected.lookup(id)
+    if(r){check(r.p.order===id);await receive(r.p,r.signature,selected)}
+    else if(paid&&state==='expired'&&!closed_at){
+     await paid.close(id)
+     await cfg.pool.query("update orders set closed_at=now() where id=$1 and state='expired'",[id])
+    }
+   }
    catch{await cfg.pool.query("insert into attention(ref,why) values($1,'主动查询失败') on conflict do nothing",[id])}
   }
   await cfg.pool.query("delete from downloads where expires<=now();delete from nonce where at<now()-interval '1 day'; delete from security_failures where until_ts<now();delete from sessions where expires<now();delete from sends where at<now()-interval '1 hour';delete from pins where expires<now()")
@@ -198,7 +238,8 @@ export function store(cfg:Config){
  }
  async function refund(c:Tx,order:string,confirmation?:{amount:number;refundRef:string}){
   const o=await one(c,"select * from orders where id=$1 and state='issued' and refund_request is not null for update",[order])
-  check(o&&(o.channel===provider.name||o.channel==='trial'&&o.trial_id),'订单不可退款')
+  const refundProvider=o&&isMethod(o.channel)?await payment(o.channel,c):provider
+  check(o&&(o.channel===refundProvider.name||o.channel==='trial'&&o.trial_id),'订单不可退款')
   const l=await one(c,'select * from licenses where id=$1 for update',[o.lic])
   if(!o.renew){
    // 所有退款都先锁定同一份授权。发码与续费也持有该锁。
@@ -209,13 +250,13 @@ export function store(cfg:Config){
   check(amount>0,'已超出退款范围。')
   let ok=false
   if(o.channel==='trial')ok=true
-  else if(provider.name==='manual'){
+  else if(refundProvider.name==='manual'){
    check(confirmation?.amount===amount&&typeof confirmation.refundRef==='string'&&/^[a-zA-Z0-9_-]{6,100}$/.test(confirmation.refundRef),'核对渠道退款流水号和退款金额，未完成退款不得核销。')
    const proof=v.mac('refund-reference',confirmation.refundRef)
    check(!await one(c,'select 1 from orders where refund_proof=$1',[proof]),'该笔退款已核销。',409)
    await c.query('update orders set refund_proof=$1 where id=$2',[proof,order])
    ok=true
-  }else try{ok=await provider.refund(order,o.txn,amount)}catch{}
+  }else try{ok=await refundProvider.refund(order,o.txn,amount,o.amount)}catch{}
   if(!ok){await c.query("insert into attention values($1,'退款失败',now()) on conflict do nothing",[order]);return false}
   await c.query("update orders set state='refunded',refunded_amount=$2 where id=$1",[order,amount])
   if(o.renew)await recalc(c,l.id)
@@ -276,6 +317,6 @@ export function store(cfg:Config){
   check(result,'授权码或设备验证失败',403)
   return result
  }
- return {cfg,v,migrate,transaction,provision,create,grant,fulfillTrial,accept,poll,refund,receipt,mail,emailId,terms,recover,lookup,requestRefund,license,recalc}
+ return {cfg,v,callback,startPayment,migrate,transaction,provision,create,grant,fulfillTrial,accept,poll,refund,receipt,mail,emailId,terms,recover,lookup,requestRefund,license,recalc}
 }
 export type Store=ReturnType<typeof store>

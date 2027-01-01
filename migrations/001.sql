@@ -85,3 +85,10 @@ alter table licenses add column if not exists trial_id uuid references trial_lin
 alter table sessions add column if not exists trial_id uuid references trial_links;
 create index if not exists pending_source on orders(source_hash,created) where state='pending';
 create table if not exists support_inbox(id uuid primary key, received timestamptz default now(), payload text not null);
+
+create table if not exists pay_channels(
+ name text primary key check(name in ('alipay','wechat')), merchant_hash text not null,
+ sealed text not null, modified timestamptz not null default now()
+);
+alter table orders add column if not exists pay_qr text;
+alter table orders add column if not exists closed_at timestamptz;
