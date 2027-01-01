@@ -56,7 +56,7 @@ def package(folder, manifest, target):
     print("public files",len(expected),"bytes",target.stat().st_size,"SHA-256",digest(target.read_bytes()))
 
 if __name__ == '__main__':
-    work = Path('.build/v71').resolve()
+    work = Path('.build/apex' if '--apex' in sys.argv[2:] else '.build/v71').resolve()
     source = (Path.cwd() / (work / 'current').read_text().strip())
     if source.parent != work or not source.name.startswith('preview-'):
         raise ValueError("use output of preview-v7.mjs")

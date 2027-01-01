@@ -2,8 +2,10 @@
 import { chromium } from 'playwright'
 import { readFileSync, existsSync } from 'node:fs'
 import assert from 'node:assert/strict'
-const dir=readFileSync('.build/v71/current','utf8').trim()
-const base='https://preview.invalid/moneyagent/'
+const apex=process.argv.includes('--apex')
+const dir=readFileSync(apex?'.build/apex/current':'.build/v71/current','utf8').trim()
+const prefix=apex?'/':'/moneyagent/'
+const base='https://preview.invalid'+prefix
 const browser=await chromium.launch({executablePath:process.env.CHROME})
 try{
  const page=await browser.newPage({serviceWorkers:'block'})
@@ -13,7 +15,7 @@ try{
  await page.route('**/*',async r=>{
   const url=r.request().url()
   if(!url.startsWith(base)||r.request().method()!=='GET'){errors.push('external');return r.abort()}
-  const path=new URL(url).pathname.slice('/moneyagent/'.length)||'index'
+  const path=new URL(url).pathname.slice(prefix.length)||'index'
   assert.match(path,/^[a-z0-9_./-]+$/i)
   const local=dir+'/'+path+(path.includes('.')?'':'.html')
   if(!existsSync(local)){errors.push(path);return r.abort()}

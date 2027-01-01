@@ -1,5 +1,7 @@
 # MoneyAgent 官网
 
+当前公开预览为 [aitrading1000.com](https://aitrading1000.com/)，www 地址自动跳转至主域名，原子路径已关闭。预览不提供真实收款、发信、发码、激活或安装包下载。复核与回退见[独立域名记录](docs/decisions/0004-preview-apex.md)。旧版发布脚本和旧目录仅作历史参考。
+
 采用 [官网与授权规格 V1.0](docs/specs/MoneyAgent官网与授权方案_V1.0_20261228.md)，来自开工包 V1.2（2026-12-28），视觉基准为 V3.2。开工包 V1.0 和 V1.1、旧设计稿已作废。仅做独立 W 阶段，客户端 C1 至 C6 等 0.11.0 合并后启动。
 
 先看 [规则对照](docs/reports/规则对照_官网与授权.md)、[问题清单](docs/reports/问题清单_官网与授权.md)、[路线图](docs/roadmap.md)。设计原件仅供本地比对，按 [归档说明](docs/specs/README.md) 放置。仓库不存放运行数据库、应用凭据、原始日志或生产配置。
