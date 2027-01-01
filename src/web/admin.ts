@@ -1,4 +1,4 @@
-import {beijing} from '../public-config.ts'
+import {beijingMinute as beijing} from '../public-config.ts'
 import {all,api,el,marks,notice,docState} from './client.ts'
 import {remaining,ticks} from './grid.ts'
 docState()

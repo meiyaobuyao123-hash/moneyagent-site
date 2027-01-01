@@ -1,5 +1,6 @@
 import {el,all,field,action,notice,api,copy,docState} from './client.ts'
 import {timeLeft} from './grid.ts'
+import {beijingMinute} from '../public-config.ts'
 import {home} from './home.ts'
 import {priceFor,bj,refundable,DAY} from '../terms.ts'
 docState()
@@ -213,7 +214,7 @@ if(page==='licenses'){
    const row=(title:string,value:string)=>{
     const pair=add(details,'div','rw');add(pair,'dt','',title);add(pair,'dd','',value||'—');return pair
    }
-   row('绑定设备',l.model);row('上次核对',l.seen);row('当前版本',l.version)
+   row('绑定设备',l.model);row('上次核对',beijingMinute(l.seen));row('当前版本',l.version)
    for(const order of l.history){
     const detail=row('购买',(order.days===365?'一年':order.days+' 天')+'，'+order.amount/100+' 元，'+(order.paid?bj(Date.parse(order.paid)).slice(0,10):'待核对'))
     if(order.state==='issued')button(detail,'申请退款',async()=>{

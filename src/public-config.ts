@@ -21,3 +21,10 @@ export function beijing(iso:string){
  if(!iso||!/(Z|[+-]\d\d:\d\d)$/.test(iso)||!Number.isFinite(Date.parse(iso)))return iso
  return new Date(Date.parse(iso)+28800000).toISOString().slice(0,19).replace('T',' ')
 }
+// 只在页面展示时取到分钟。接口已返回的北京时间不能再加八小时。
+export function beijingMinute(value:string | null | undefined){
+ if(!value)return '—'
+ if(/^\d{4}-\d\d-\d\d \d\d:\d\d(?::\d\d(?:\.\d+)?)?$/.test(value))return value.slice(0,16)
+ if(!/(Z|[+-]\d\d:\d\d)$/.test(value)||!Number.isFinite(Date.parse(value)))return '—'
+ return beijing(value).slice(0,16)
+}

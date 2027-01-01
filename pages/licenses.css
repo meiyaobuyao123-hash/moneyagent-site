@@ -51,6 +51,6 @@ button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
 
 .license-main .license-heading .lk{margin:0;padding:0;font-size:inherit;line-height:inherit}
 .license-main .l1>span:first-child{display:flex;align-items:center;gap:.6em}
-.license-main .l1>span:first-child:before{content:"";display:inline-block;height:.9em;width:.85em;background:repeating-linear-gradient(to bottom,#fff 0 11%,transparent 11% 30%);clip-path:polygon(0 0,60% 0,60% 30%,100% 30%,100% 66%,55% 66%,55% 100%,0 100%)}
+.license-main .l1>span:first-child:before{content:"";display:inline-block;height:1em;width:1em;background:url(/brand/inverse.svg) center/contain no-repeat}
 .license-heading .lk{min-height:0}.ol>div:nth-child(3)>span:first-child{color:#c22f2a;font-weight:500}.ol .bt{min-height:40px;padding:0 20px}
 .license-main .ad4 .bt,.license-main .lgl .bt{background:#fff}.license-main .rw .lk{min-height:0}.license-main .l2{font-size:5.6cqw}.license-main .rk i.n{display:block;height:36px;background:#1C1D21}

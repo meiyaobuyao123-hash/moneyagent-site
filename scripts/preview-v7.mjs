@@ -39,7 +39,7 @@ for(const file of pages){
  const key=$('body').attr('data-page'),route=file.slice(0,-5)
  $('script').remove()
  if(key!=='mail')$('head').append('<script defer src="'+base+'site.js?v='+digest(result).slice(0,12)+'"></script>')
- const css=read('dist/'+route+'.css').replaceAll('url(/fonts/','url(/moneyagent/fonts/')+'\n'+styleExtra
+ const css=read('dist/'+route+'.css').replaceAll('url(/fonts/','url(/moneyagent/fonts/').replaceAll('url(/brand/','url(/moneyagent/brand/')+'\n'+styleExtra
  fs.writeFileSync(out+'/'+route+'.css',css)
  $('link[rel=stylesheet]').attr('href','/'+route+'.css?v='+digest(css).slice(0,12))
  $('[href],[src]').each((_,e)=>{

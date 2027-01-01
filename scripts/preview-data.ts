@@ -1,6 +1,6 @@
 import {priceFor,rules} from '../src/terms.ts'
 declare function notice(text:string):void
-const sampleTime=Date.now(),iso=(offset=0)=>new Date(sampleTime+offset*86400000).toISOString(),day=(i=0)=>iso(i).slice(0,10)
+const sampleTime=Date.now(),iso=(offset=0)=>new Date(sampleTime+offset*86400000).toISOString(),day=(i=0)=>new Date(sampleTime+i*86400000+28800000).toISOString().slice(0,10)
 const sample={id:'preview',status:'active',suffix:'示例',mail:'demo@example.invalid',model:'MacBook Pro',version:'0.13.0',order:'DEMO-01',orderId:'DEMO-01',seen:iso(),start:day(-32),until:day(333)+' 12:00',features:[],history:[{id:'DEMO-01',days:365,paid:iso(-32),amount:rules.annual,state:'issued'}]}
 const d=Number(new URL(location.href).searchParams.get('days'))
 const days=Number.isInteger(d)&&(d===3||d===7||d>=8&&d<=359)?d:365
