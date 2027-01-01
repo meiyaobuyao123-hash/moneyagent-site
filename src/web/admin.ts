@@ -177,7 +177,7 @@ function render(d:any){
   el<HTMLTextAreaElement>('#note').value=latest?.notes||''
   el<HTMLInputElement>('#sec').checked=!!latest?.security
   text('.g2 h2',latest?.version||'尚无版本')
-  text('.g2 .pill',latest?.approved?'签名和公证已通过':'等待核验')
+  text('.g2 .pill',latest?.approved?'更新签名已核验':'等待核验')
   badge(el('.g2 .pill'),latest?.approved?'active':'长期离线')
   choices.forEach((b,i)=>b.onclick=()=>{which=i;choices.forEach((x,j)=>{x.classList.toggle('on',i===j);x.setAttribute('aria-pressed',String(i===j))})
    const rk=el('.rk');marks(rk,ticks(rk.children.length,[0,10,20,40][i],'scope'))})

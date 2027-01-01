@@ -101,7 +101,7 @@ for(const key of [...Object.keys(titles),...Object.keys(supplementary)]){
   if(key==='index'||key==='risk'){
    const place=key==='index'?$('details').filter((_,n)=>$(n).find('summary').text().includes('关机后策略')):$('main article')
    place.first().append('<p>实盘的网格和补仓由本机按价格触发，关机期间不开新仓，已成功挂在平台的止损继续有效。触发不保证成交。</p>')
-   if(key==='index')$('main').prepend('<p class="w" style="padding:14px 0">真实资金交易和资产规划将在后续版本提供。</p>')
+   if(key==='index')$('main').prepend('<p class="w" data-release-note style="padding:14px 0">真实资金交易和资产规划将在后续版本提供。</p>')
   }
   if(key==='purchase'){
    $('[data-option=pays]').closest('section').attr('hidden','')
@@ -120,7 +120,10 @@ for(const key of [...Object.keys(titles),...Object.keys(supplementary)]){
   $('input[type=range]').attr('disabled','')
   $('[data-field=sum]').text(site.price)
  }
- if(key==='download')$('a[href="/api/download"]').attr('data-installer','')
+ if(key==='download'){
+  $('a[href="/api/download"]').attr('data-installer','')
+  if(live)$('a[data-installer]').first().parent().after('<p class="p" data-signing>当前安装包尚未经过苹果公证，首次打开时会被 macOS 拦截，公证版本发布后会更新在这里。</p>')
+ }
  if(live)$('a[href="/api/download"]').removeAttr('href').attr('aria-disabled','true').text('安装包准备中')
  if(!prod)$('a[href="/api/download"]').removeAttr('href').attr('aria-disabled','true').text('暂未开放下载')
  if(key==='login'||key==='recover')$('input').removeAttr('value')

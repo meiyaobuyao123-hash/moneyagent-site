@@ -34,7 +34,16 @@ if(location.hash.startsWith('#experience=')){
   for(const e of all('[data-act=ali],[data-act=wx]'))e.hidden=true
  }
 }).catch(notice)
-if(page==='index')home()
+if(page==='index'){
+ home()
+ const note=document.querySelector('[data-release-note]')
+ if(note)api('public-release').then(r=>{
+  const [,minor]=String(r?.version).split('.').map(Number)
+  if(!r?.hash||!(minor>=16))return
+  if(minor>=17)note.remove()
+  else note.textContent='默认使用平台模拟。实盘需本人开通、设置限额、试单并逐项确认。资产规划将在后续版本提供。'
+ }).catch(()=>{})
+}
 if(page==='download')api('public-release').then(r=>{
  if(!r||!r.version||!r.hash)return
  for(const attr of ['size','date','os','hash'])if(r[attr])for(const n of all('[data-cfg="'+attr+'"]'))n.textContent=r[attr]
