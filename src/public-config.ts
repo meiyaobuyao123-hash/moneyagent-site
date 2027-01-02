@@ -7,7 +7,7 @@ export function productionSite(env:NodeJS.ProcessEnv){
  if(env.EDGE==='nginx'){
   if(env.MODE!=='production')throw Error('请使用销售设置')
   const fen=String(price(env.PRICE_FEN||'20000')),money='¥'+(Number(fen)/100).toFixed(2)
-  return {priceFen:fen,renewalFen:fen,price:money,renewal:money,company:'MoneyAgent',contact:'',filing:'',order:'—',date:'—',hash:'—',size:'—',os:'Apple 芯片',version:'安装包准备中',qr:'',reviewed:true,merchantReady:false}
+  return {priceFen:fen,renewalFen:fen,price:money,renewal:money,company:'MoneyAgent',contact:'',filing:'',order:'—',date:'—',hash:'—',size:'—',os:'13.5',version:'安装包准备中',qr:'',reviewed:true,merchantReady:false}
  }
  // Valid merchant numbers no longer block a build. The running server
  // accepts payment configuration only after the authenticated read probe.

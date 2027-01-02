@@ -27,7 +27,7 @@ if(location.hash.startsWith('#experience=')){
  }
  if(!conf.login&&(page==='login'||page==='success')){
   for(const e of all('[data-act=next],[data-act=send],[data-act=resend],[data-act=save]'))e.setAttribute('disabled','')
-  const note=document.createElement('p');note.textContent='登录暂未开放，可凭授权码激活。';el('#em')?.parentElement?.before(note)
+  const note=document.createElement('p');note.className='login-hint';note.textContent='登录暂未开放，可凭授权码激活。';el('#em')?.parentElement?.before(note)
  }
  if(page==='recover'&&conf.trial){
   field('where','请填写体验付款后显示的交易单号及金额。')
@@ -38,9 +38,10 @@ if(page==='index'){
  home()
  const note=document.querySelector('[data-release-note]')
  if(note)api('public-release').then(r=>{
-  const [,minor]=String(r?.version).split('.').map(Number)
-  if(!r?.hash||!(minor>=16))return
-  if(minor>=17)note.remove()
+  const [major,minor,patch]=String(r?.version).split('.').map(Number)
+  if(!r?.hash||!(major>0||minor>=16))return
+  if(major>0||minor>17||minor===17&&patch>=2)note.remove()
+  else if(minor===17)note.textContent='实盘的网格和补仓还不能使用，将在 0.17.2 修复。请先用平台模拟。'
   else note.textContent='默认使用平台模拟。实盘需本人开通、设置限额、试单并逐项确认。资产规划将在后续版本提供。'
  }).catch(()=>{})
 }

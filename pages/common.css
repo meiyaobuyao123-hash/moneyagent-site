@@ -56,3 +56,6 @@ body .sg2 button{border:0;box-shadow:none;background:transparent;border-radius:9
 body .sg2 button.on{background:white;box-shadow:none}
 body .pg select{background-color:white;border:1px solid #D5D9E1;border-radius:99px;box-shadow:none}
 
+
+main .w[data-release-note]{padding-block:16px;color:var(--sub);font-size:16px;line-height:1.65}
+main p[data-signing],p.login-hint{margin-block:16px 20px;color:var(--sub);font-size:14px;line-height:1.65}

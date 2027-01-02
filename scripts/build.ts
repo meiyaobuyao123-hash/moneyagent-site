@@ -101,7 +101,7 @@ for(const key of [...Object.keys(titles),...Object.keys(supplementary)]){
   if(key==='index'||key==='risk'){
    const place=key==='index'?$('details').filter((_,n)=>$(n).find('summary').text().includes('关机后策略')):$('main article')
    place.first().append('<p>实盘的网格和补仓由本机按价格触发，关机期间不开新仓，已成功挂在平台的止损继续有效。触发不保证成交。</p>')
-   if(key==='index')$('main').prepend('<p class="w" data-release-note style="padding:14px 0">真实资金交易和资产规划将在后续版本提供。</p>')
+   if(key==='index')$('main').prepend('<div class="w" data-release-note><p>真实资金交易和资产规划将在后续版本提供。</p></div>')
   }
   if(key==='purchase'){
    $('[data-option=pays]').closest('section').attr('hidden','')
@@ -133,6 +133,7 @@ for(const key of [...Object.keys(titles),...Object.keys(supplementary)]){
  if(key==='mail')$('[data-cfg=order]').attr('data-field','order')
  if(key==='mail'||key==='success')$('a').filter((_,e)=>$(e).text().includes('前往激活')).attr('href','/activate')
  if(key==='login'||key==='success')$('[data-view=b] .lg2').append('<button type="button" data-act="resend" class="lk" disabled>重新发送</button>')
+ if(live) $('.ph').removeClass('ph')
  const html=$.html().replace('现货止损依赖本机运行，本机离线期间不生效','Hyperliquid 现货的止损依赖本机运行，本机离线期间不生效').replace('>现货止损依赖本机运行<','>部分现货止损依赖本机运行<').replaceAll('1.0.0',site.version).replace(/[\t ]+\n/g,'\n')
  const area=isAdmin?'admin/':''
  const title=aux?aux[0]:titles[key]
