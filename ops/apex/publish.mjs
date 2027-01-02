@@ -30,7 +30,8 @@ async function publish(){
  assert.ok(typeof notes==='string'&&notes.length>0&&notes.length<=1500&&!/[\x00-\x1f<>]/.test(notes))
  assert.ok(['confirmed','presale'].includes(mode))
  const body=['MoneyAgent/update/v2','com.wenruiwei.tradingagent.deepseek',v,size,sha].join('\n')
- for(const [msg,sig] of [[body,signature],[body+'\n'+mode+'\n'+notes,manifestSignature]]){
+ // The frozen Mac signer uses literal backslash-n for the two metadata boundaries.
+ for(const [msg,sig] of [[body,signature],[body+'\\n'+mode+'\\n'+notes,manifestSignature]]){
    assert.ok(verify(null,Buffer.from(msg),key,Buffer.from(sig,'base64url')))
  }
  const tmp=dir+'/.inbox/'+sha+'.part'

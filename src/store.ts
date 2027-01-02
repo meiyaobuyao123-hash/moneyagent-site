@@ -120,8 +120,10 @@ export function store(cfg:Config){
   const l=await one(c,'select * from licenses where id=$1 for update',[lic])
   const rows=(await c.query("select id,days,paid,remaining_ms from orders where lic=$1 and state='issued' order by paid,created,id",[lic])).rows
   if(!rows.length||l.perpetual)return
-  const spans=l.activated?periods(+l.activated,rows as any):[]
-  for(const item of spans)await c.query('update orders set starts=$2,ends=$3 where id=$1',[item.id,new Date(item.from),new Date(item.end)])
+  const bonus=(await c.query("select 'extension/'||id as id,at as paid,split_part(kind,'/',2)::int*86400000::bigint as remaining_ms from events where ref=$1 and kind ~ '^license-days/[1-9][0-9]{0,3}$' order by at,id",[lic])).rows
+  const chronology=[...rows,...bonus].sort((a,b)=>+a.paid-+b.paid)
+  const spans=l.activated?periods(+l.activated,chronology as any):[]
+  for(const item of spans)if(!item.id.startsWith('extension/'))await c.query('update orders set starts=$2,ends=$3 where id=$1',[item.id,new Date(item.from),new Date(item.end)])
   await c.query('update licenses set activation_limit=$2,expires_at=$3 where id=$1',[lic,new Date(anniversary(+rows.at(-1)!.paid)),spans.length?new Date(spans.at(-1)!.end):null])
  }
  async function accept(p:Payment,sig:string){return receive(p,sig,provider)}

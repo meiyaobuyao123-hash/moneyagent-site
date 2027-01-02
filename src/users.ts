@@ -255,6 +255,15 @@ export function users(app:FastifyInstance,s:Store){
       if(b.action==='restore')check(!await one(c,'select 1 from orders where replaced=$1',[ref]),'已经补发，不能重复恢复。',409)
       check(l.status!=='refunded','退款后不能恢复。')
       await c.query('update licenses set status=$2,seq=seq+1 where id=$1',[ref,b.action==='disable'?'disabled':'active']);break
+     case 'extend':{
+      check(l.status==='active'&&!l.perpetual&&l.activated&&l.expires_at&&!l.trial_id,'仅可延长已激活的定期授权。',409)
+      check(Number.isSafeInteger(b.days)&&b.days>=1&&b.days<=3650,'请填写 1 至 3650 个整天。')
+      // Immutable duration event. Replaying paid periods after a renewal must retain this grant.
+      await c.query("insert into events(ref,kind) values($1,$2)",[ref,'license-days/'+b.days])
+      await c.query("update licenses set expires_at=greatest(expires_at,now())+$2::int*interval '24 hours',seq=seq+1 where id=$1",[ref,b.days])
+      b.reason='延长 '+b.days+' 天 · '+b.reason.trim()
+      break
+     }
      case 'features':check(Array.isArray(b.features)&&b.features.every((k:string)=>['binance','cn_stock','futu'].includes(k)));await c.query('update licenses set features=$2 where id=$1',[ref,b.features]);break
      case 'email':{
       const target=email(b.email)

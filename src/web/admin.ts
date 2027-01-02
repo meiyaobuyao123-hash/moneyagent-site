@@ -16,7 +16,7 @@ const row=(base:HTMLElement,...values:(string|HTMLElement)[])=>{
  for(const v of values){if(typeof v==='string'){const s=document.createElement('span');s.textContent=v;line.append(s)}else line.append(v)}
  base.append(line)
 }
-const names:Record<string,string>={grant:'确认收款并发放授权',issue:'手动发放授权码',resend:'重新发送授权码',email:'修改邮箱',rotate:'更换授权码',refund:'退款',disable:'停用',restore:'恢复',features:'开关模块',publish:'发布',withdraw:'撤回版本',draft:'保存草稿'}
+const names:Record<string,string>={extend:'延长有效期',grant:'确认收款并发放授权',issue:'手动发放授权码',resend:'重新发送授权码',email:'修改邮箱',rotate:'更换授权码',refund:'退款',disable:'停用',restore:'恢复',features:'开关模块',publish:'发布',withdraw:'撤回版本',draft:'保存草稿'}
 function operation(action:string,ref?:string,extra:Record<string,any>={}){
  const dialog=document.createElement('dialog'),f=document.createElement('form')
  const h=document.createElement('h2');h.textContent=names[action];f.append(h)
@@ -28,6 +28,10 @@ function operation(action:string,ref?:string,extra:Record<string,any>={}){
   input(f,'已退款金额（分）。此处仅核销，不发送付款请求。','amount','number')
  }
  if(action==='features')for(const k of ['binance','cn_stock','futu'])input(f,k,k,'checkbox',false).checked=extra.features.includes(k)
+ if(action==='extend'){
+  const days=input(f,'延长天数（不更改绑定设备）','days','number')
+  days.min='1';days.max='3650';days.step='1'
+ }
  if(action==='grant'){
   input(f,'收款渠道（alipay 或 wechat）','method')
   input(f,'交易单号','txn')
@@ -43,7 +47,7 @@ function operation(action:string,ref?:string,extra:Record<string,any>={}){
   ev.preventDefault();submit.disabled=true
   const data=Object.fromEntries(new FormData(f))
   try{
-   const ok=await api('action',{...extra,...data,id:ref,action,amount:data.amount?Number(data.amount):null,features:['binance','cn_stock','futu'].filter(k=>data[k])})
+   const ok=await api('action',{...extra,...data,id:ref,action,...(action==='extend'?{days:Number(data.days)}:{}),amount:data.amount?Number(data.amount):null,features:['binance','cn_stock','futu'].filter(k=>data[k])})
    if(ok.ok)location.reload();else error.textContent='操作未完成，请查看待处理记录。'
   }catch(e){error.textContent=(e as Error).message}finally{submit.disabled=false}
  }
@@ -150,13 +154,13 @@ function render(d:any){
   }
   const section=el('.dg>section')
   // 不按数组下标分配操作。标题不在明确的列表内时禁止执行。
-  const actionsByTitle=new Map([['重新发送授权码','resend'],['修改邮箱','email'],['更换授权码','rotate'],['退款并停用','refund']])
+  const actionsByTitle=new Map([['延长有效期','extend'],['重新发送授权码','resend'],['修改邮箱','email'],['更换授权码','rotate'],['退款并停用','refund']])
   for(const line of all('.ac2',section)){
    const title=el('b',line).textContent?.trim()||'',act=actionsByTitle.get(title)
    const b=el<HTMLButtonElement>('button',line);b.textContent=title
    if(!act){
     b.disabled=true
-    el('.sub',line).textContent='暂未开放，不会改变授权时长。'
+    el('.sub',line).textContent='没有匹配的操作，请刷新页面。'
     continue
    }
    b.onclick=()=>{
