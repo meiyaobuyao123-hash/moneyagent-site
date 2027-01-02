@@ -135,7 +135,10 @@ try{
   assert((await page.locator('[data-field=code]').innerText()).length>10)
   await shot('03-issued-'+method)
   await post('refund',{order:deal.number,txn:deal.number.replaceAll('-','')})
-  await s.transaction(c=>s.refund(c,deal.number))
+  if(n&&process.argv.includes('--buttons')){
+   await (await import('./qa-admin5.mjs')).exercise({page,pin,pool:z.pool,refund:deal.number})
+   await page.goto('https://localhost/success.html')
+  }else await s.transaction(c=>s.refund(c,deal.number))
   assert.equal((await user('/api/receipt')).json().state,'refunded')
   await page.reload()
   await page.waitForLoadState('networkidle')

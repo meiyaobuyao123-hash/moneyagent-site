@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-export async function exercise({page,pin,shot,pool,admin,settings,action}){
+export async function exercise({page,pin,shot,pool,admin,settings,action,refund}){
  const goto=async key=>{
   await page.goto('https://admin.localhost/admin/'+key)
   await page.locator('main:visible').waitFor()
@@ -25,6 +25,13 @@ export async function exercise({page,pin,shot,pool,admin,settings,action}){
   await page.waitForLoadState('networkidle')
   console.log('PASS submitted',title)
  }
+ if(refund){
+  await goto('orders')
+  await btn('退款').click()
+  await submit()
+  assert.equal((await pool.query("select state from orders where id=$1",[refund])).rows[0].state,'refunded')
+  return
+ }
  await goto('list')
  await page.locator('.tt button').click()
  await submit({email:'case@shop.test'})
@@ -45,8 +52,17 @@ export async function exercise({page,pin,shot,pool,admin,settings,action}){
  for(const title of ['修改邮箱','更换授权码','重新发送授权码']){
   await goto(detail)
   await btn(title).click()
-  await submit({email:'x@shop.test'},false)
+  await submit({},false)
+  await btn(title).click()
+  await submit(title==='修改邮箱'?{email:'x@shop.test'}:{})
+  const verb={'修改邮箱':'email','更换授权码':'rotate','重新发送授权码':'resend'}[title]
+  assert.equal((await pool.query("select 1 from audit where action=$1 and ref=$2",[verb,id])).rowCount,1)
+  assert.equal((await binding()).dev,before.dev)
  }
+ // Limit is eight submissions per minute. Preserve production throttling and
+ // wait for a fresh window before a second group of privileged actions.
+ console.log('Waiting for the next administrative action window')
+ await new Promise(resolve=>setTimeout(resolve,61000))
  for(const title of ['开关模块','停用','恢复']){
   await goto(detail)
   await page.locator('details summary').click()
