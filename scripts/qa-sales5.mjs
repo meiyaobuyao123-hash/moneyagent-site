@@ -81,7 +81,7 @@ try{
    if(r.statusCode>=400)console.log('response',u,r.statusCode)
    return route.fulfill({status:r.statusCode,json:r.json()})
   }
-  const name=u.slice(1)
+  const name=u.slice(1)+(u.startsWith('/admin/')&&!u.slice(7).includes('.')?'.html':'')
   if(!allowed.includes(name))return route.abort()
   return route.fulfill({path:path.join(dir,name)})
  })
@@ -159,4 +159,5 @@ try{
   await page.goto('about:blank');await page.setContent(html)
   await shot('05-'+type)
  }
+ if(process.argv.includes('--buttons'))await (await import('./qa-admin5.mjs')).exercise({page,pin,shot,pool:z.pool,admin,settings,action})
 }finally{await b.close();await app.close();await z.done()}
