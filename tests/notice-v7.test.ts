@@ -47,3 +47,13 @@ test('诊断信息拒绝未登记事件，不能把额外资料或异常带到�
     assert.ok(msg && !msg.includes(bad.message) && !msg.includes(to))
   }
 })
+
+test('销售身份和备案号进入全部六种通知，不能注入标签或无关字段',()=>{
+ const company='本地演练 <企业>',filing='示例备案号 000',contact='hello@example.invalid'
+ for(const type of ['授权码','登录验证码','到期提醒','续费成功','已退款','已激活']){
+  const msg=compose(site,{type,to,info:{model:'<script>bad</script>',code:'example',pin:'模拟',extra:'机密标记'}},true,{company,filing,contact})
+  assert.match(msg.html!,/本地演练 &lt;企业&gt;/)
+  assert.ok(msg.html!.includes(filing)&&msg.html!.includes(contact))
+  assert.doesNotMatch(msg.html!,/<script>bad|机密标记/)
+ }
+})

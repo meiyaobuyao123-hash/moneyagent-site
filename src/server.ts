@@ -81,8 +81,8 @@ async function main(){
   try{
    let current=send
    if(dynamic){
-    const row=(await pool.query('select smtp from sales_config where id=1')).rows[0]
-    if(row?.smtp)current=sender(origin,JSON.parse(s.v.open('smtp',row.smtp)),true)
+    const row=(await pool.query('select smtp,company,filing,contact from sales_config where id=1')).rows[0]
+    if(row?.smtp)current=sender(origin,JSON.parse(s.v.open('smtp',row.smtp)),true,{company:row.company,filing:row.filing,contact:row.contact})
    }
    if(current)await deliver(s,current)
   }catch(e){console.warn(diagnostic('mail',e))}finally{working=false}

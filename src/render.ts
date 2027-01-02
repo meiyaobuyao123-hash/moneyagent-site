@@ -8,3 +8,15 @@ export function mailPage(origin:string,info:Record<string,string>){
  .replaceAll('href="/activate"','href="'+origin+'/activate#'+encodeURIComponent(info.code)+'"')
  .replaceAll('href="/','href="'+origin+'/')
 }
+
+type Identity=import('./outbox.ts').Identity
+export function withIdentity(html:string,account:Identity){
+ const label=[account.company,account.contact,account.filing].filter(Boolean).join('　')
+ if(!label)return html
+ const footer='<p style="color:#475569;text-align:center;font:13px/1.6 sans-serif;margin:18px 24px">'+escape(label)+'</p>'
+ return html.replace('</body>',()=>footer+'</body>')
+}
+export function noticePage(type:string,text:string,account:Identity){
+ const rows=text.split('\n').filter(Boolean).map(s=>'<p style="margin:0 0 12px">'+escape(s)+'</p>').join('')
+ return withIdentity('<!doctype html><html lang="zh-CN"><body style="margin:0;padding:32px 16px;background:#f5f6f8;color:#182035;font:16px/1.6 -apple-system,sans-serif"><main style="max-width:576px;margin:auto;background:white;border-radius:16px;padding:32px"><b style="color:#285be3">MoneyAgent</b><h1 style="font-size:22px;margin:24px 0 16px">'+escape(type)+'</h1>'+rows+'</main></body></html>',account)
+}
